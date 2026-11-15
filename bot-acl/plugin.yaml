@@ -1,6 +1,6 @@
 name: bot-acl
 version: "0.8.0"
-description: Group ACL, roster filtering, synchronous consultations, and public-CLI bot tasks.
+description: "Deprecated, not maintained against Hermes updates. Group ACL, roster filtering, synchronous consultations, and public-CLI bot tasks."
 provides_tools:
   - ask_bot
   - list_bot_peers

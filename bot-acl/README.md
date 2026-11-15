@@ -1,5 +1,7 @@
 # bot-acl
 
+> **Deprecated.** This plugin is kept for reference only. It is not updated to follow Hermes updates and may break with newer Hermes versions. `session-title-status` still reads `plugin-config/bot-acl/groups.yaml` directly; that file works without this plugin enabled.
+
 Local Bot Mode sending policy plus automatic-roster filtering, implemented with the standard Hermes plugin API. No private Hermes roster/router functions or core patches are used.
 
 ## Sending policy
