@@ -1,0 +1,4 @@
+name: decide-once
+version: 0.1.0
+kind: standalone
+description: "Skill-only plugin that keeps the user's decisions to one point at the start of a task: grilling (settle the request in rounds) and pipeline (plan, agree once, run without check-ins). No tools or hooks."
