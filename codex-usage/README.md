@@ -1,5 +1,7 @@
 # Codex usage automation
 
+> **Deprecated.** This plugin is kept for reference only. It is not updated to follow Hermes updates and may break with newer Hermes versions.
+
 A standard Hermes Python plugin, deployed only to the coding profile. Monitoring uses the public Codex app-server `account/rateLimits/read` method and does not call a model. Five-hour and weekly windows are classified by `windowDurationMins` (300/10080), not slot position. The existing three five-minute `--script --no-agent` cron jobs and profile-local state/queue remain unchanged.
 
 - `codex_usage_monitor.py`: read and record usage; emit only a changed snapshot.
