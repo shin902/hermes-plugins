@@ -22,10 +22,6 @@ from hermes_constants import reset_hermes_home_override, set_hermes_home_overrid
 REPO = Path(__file__).resolve().parent
 PLUGINS = {
     'bot-acl': 'bot_acl',
-    'hermes-cli': 'hermes_cli_plugin',
-    'host-android': 'host_android_plugin',
-    'host-github': 'host_github_plugin',
-    'host-ops': 'host_ops_plugin',
     'host-transfer': 'host_transfer_plugin',
     'mail-monitor': 'mail_monitor_plugin',
     'research-fetch': 'research_fetch_plugin',
@@ -35,10 +31,6 @@ OWNERS = {
     'ask_bot': ('bot-acl', 'ask_bot.py'),
     'list_bot_peers': ('bot-acl', 'list_bot_peers.py'),
     'bot_task': ('bot-acl', 'bot_task.py'),
-    'hermes_cli': ('hermes-cli', 'hermes_cli.py'),
-    'host_android': ('host-android', 'host_android.py'),
-    'host_github': ('host-github', 'host_github.py'),
-    'host_ops': ('host-ops', 'host_ops.py'),
     'host_transfer': ('host-transfer', 'host_transfer.py'),
     'mail_publish': ('mail-monitor', 'mail_publish.py'),
     'youtube_transcript': ('research-fetch', 'youtube_transcript.py'),

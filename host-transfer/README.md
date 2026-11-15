@@ -1,8 +1,8 @@
 # host-transfer
 
 A Hermes plugin exposing one bounded `host_transfer(action, params)` tool for copying a
-host file to an allowlisted remote over SSH. It follows the `host-github`/`host-ops`
-pattern: unlike ordinary sandboxed terminal tools, the `ssh`/`scp` subprocesses run
+host file to an allowlisted remote over SSH. Unlike ordinary sandboxed terminal
+tools, the `ssh`/`scp` subprocesses run
 directly on the host, so they work regardless of the configured Hermes terminal backend.
 
 Only the Mac is supported for now; more named remotes can be added to `TARGETS`.
