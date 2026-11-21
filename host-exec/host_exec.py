@@ -12,7 +12,8 @@ from .human_approval import HumanApprovalGate
 
 OUTPUT_LIMIT = 65536  # bytes per stream
 DESCRIPTION = ('Run an arbitrary host shell command in an absolute directory. '
-               'Every call requests human approval. Output is not redacted; '
+               'Every call requests human approval, except under approvals.mode off, where it runs '
+               'without asking. Output is not redacted; '
                'a timeout leaves side effects uncertain and must not be retried blindly.')
 SCHEMA = {
     'name': 'host_exec', 'description': DESCRIPTION,

@@ -124,16 +124,25 @@ class HostExecTests(unittest.TestCase):
 
     def test_blocks_when_hermes_would_auto_approve(self):
         clean = {k: '' for k in human_approval.AUTO_APPROVE_ENV}
-        for config in ['approvals:\n  mode: "off"\n', 'approvals:\n  mode: off\n', 'approvals: [\n']:
-            with self.subTest(config=config), mock.patch.dict(os.environ, clean):
-                self.write_config(config)
-                result = plugin._pre_tool_call('host_exec', {'command': 'pwd'})
-                self.assertEqual(result['action'], 'block')
-                self.assertIn('Not run', result['message'])
+        self.write_config('approvals: [\n')
+        result = plugin._pre_tool_call('host_exec', {'command': 'pwd'})
+        self.assertEqual(result['action'], 'block')
+        self.assertIn('Not run', result['message'])
         self.write_config('approvals:\n  mode: smart\n')
         for name in human_approval.AUTO_APPROVE_ENV:
             with self.subTest(env=name), mock.patch.dict(os.environ, {**clean, name: '1'}):
                 self.assertEqual(plugin._pre_tool_call('host_exec', {'command': 'pwd'})['action'], 'block')
+
+    def test_runs_without_approval_when_approvals_off(self):
+        for config in ['approvals:\n  mode: "off"\n', 'approvals:\n  mode: off\n']:
+            for env in [{}, {'HERMES_CRON_SESSION': '1'}, {'HERMES_YOLO_MODE': '1'}]:
+                with self.subTest(config=config, env=env), mock.patch.dict(os.environ, env):
+                    self.write_config(config)
+                    args = {'command': 'echo ran-unattended'}
+                    self.assertIsNone(plugin._pre_tool_call('host_exec', args))
+                    result = json.loads(plugin.handle(args))
+                    self.assertEqual(result['stdout'].strip(), 'ran-unattended')
+                    self.assertEqual(result['exit_code'], 0)
 
     def test_asks_a_human_in_manual_and_smart_mode(self):
         clean = {k: '' for k in human_approval.AUTO_APPROVE_ENV}
