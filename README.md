@@ -16,6 +16,13 @@ Install into a profile and enable it:
     ln -s ~/ghq/github.com/shin902/hermes-plugins/<plugin> <profile-home>/plugins/<plugin>
     hermes -p <profile> plugins enable <plugin>
 
+Code used by more than one plugin has one source in `_shared/`. A plugin directory must
+stay self-contained (`hermes plugins validate` rejects links that leave it), so each
+plugin carries a copy that only `_shared/sync.py` writes. Edit `_shared/<module>.py`, then:
+
+    python3 _shared/sync.py
+    python3 -m unittest test_shared_sync      # fails when a copy differs from its source
+
 Checks:
 
     python3 -m unittest discover -s secbrief -p 'test_*.py' -v

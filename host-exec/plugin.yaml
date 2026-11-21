@@ -7,3 +7,4 @@ provides_tools:
   - host_exec
 provides_hooks:
   - pre_tool_call
+  - post_approval_response

@@ -79,6 +79,11 @@ def writes(api):
     return [c for c in api.calls if c[0] == 'PATCH']
 
 
+def turn(request='hello', answer='hi'):
+    """A session that ends on a final assistant response: the only Jev-eligible shape."""
+    return [{'role': 'user', 'content': request}, {'role': 'assistant', 'content': answer}]
+
+
 def test_partition_is_disjoint_and_complete(tmp):
     api = setup(tmp)
     for profile in ('default', 'coding', 'local'):
@@ -205,7 +210,8 @@ def test_happy_path_uses_inspect_hash_and_token(tmp):
     api = setup(tmp)
     api.add('s1', title='🔴 Plan', messages=[{'role': 'user', 'content': 'ship it?'},
                                             {'role': 'assistant', 'content': 'shipped'}])
-    api.add('s2', profile='coding', title='Other')
+    api.add('s2', profile='coding', title='Other', messages=[{'role': 'user', 'content': 'go'},
+                                                             {'role': 'assistant', 'content': 'done'}])
     performed = []
     original = P.perform
     P.perform = lambda args: (performed.append(dict(args)), original(args))[1]
@@ -224,7 +230,7 @@ def test_happy_path_uses_inspect_hash_and_token(tmp):
     assert set_args['operation'] == 'set_status' and set_args['status'] == '✅'
     assert set_args['evidence_hash'] == seen['evidence_hash'] and set_args['checkpoint_token'] == ''
     assert set_args['expected_title'] == '🔴 Plan'
-    # Request shape: one choice question, stable ASCII keys, emoji stripped, bounded messages.
+    # Request shape: one choice question, stable ASCII keys, emoji stripped, final exchange only.
     payload = next(x for x in t.payloads if x['state']['title'] == 'Plan')  # s1, emoji stripped
     assert payload['model'] == 'jev-latest' and list(payload['questions']) == [jev.QUESTION_ID]
     question = payload['questions'][jev.QUESTION_ID]
@@ -236,13 +242,14 @@ def test_happy_path_uses_inspect_hash_and_token(tmp):
     t2 = Transport()
     assert go(t2) == (0, '', '') and t2.payloads == []
     # Same emoji again after new evidence: acknowledged, but not counted as changed.
-    api.messages[('default', 's1')].append({'role': 'user', 'content': 'thanks'})
+    api.messages[('default', 's1')].extend([{'role': 'user', 'content': 'thanks'},
+                                            {'role': 'assistant', 'content': 'anytime'}])
     assert go(Transport(reply('done', 0.9))) == (0, '', '')
 
 
 def test_low_confidence_is_unresolved(tmp):
     api = setup(tmp)
-    api.add('s1', title='✅ Plan')
+    api.add('s1', title='✅ Plan', messages=turn('q', 'done'))
     code, out, err = go(Transport(reply('done', 0.1)))
     assert code == 0 and out == 'default: 1 changed\n'
     assert api.data['default']['s1']['title'] == '🔴 Plan'
@@ -257,7 +264,7 @@ def test_low_confidence_is_unresolved(tmp):
 
 def test_invalid_response_sets_nothing_and_fails(tmp):
     api = setup(tmp)
-    api.add('s1')
+    api.add('s1', messages=turn('q', 'done'))
     good = reply()
     answer = good['answers'][jev.QUESTION_ID]
 
@@ -287,14 +294,13 @@ def test_invalid_response_sets_nothing_and_fails(tmp):
 
 def test_failure_does_not_block_other_sessions(tmp):
     api = setup(tmp)
-    api.add('a_bad')
-    api.add('b_ok')
+    api.add('a_bad', messages=turn('bad', 'ok'))
+    api.add('b_ok', messages=turn('fine', 'ok'))
 
     def flaky(payload):
         if payload['state']['messages'][0]['content'] == 'bad':
             raise jev.JevError('HTTP 500')
         return reply('review', 0.9)
-    api.messages[('default', 'a_bad')] = [{'role': 'user', 'content': 'bad'}]
     code, out, err = go(flaky)
     assert code == 1 and out == 'default: 1 changed\n'
     assert err == 'JEV_ERROR default a_bad JevError\n'
@@ -307,7 +313,7 @@ def test_failure_does_not_block_other_sessions(tmp):
 
 def test_normal_non_acknowledgements_are_not_errors(tmp):
     api = setup(tmp)
-    api.add('s1')
+    api.add('s1', messages=turn('q', 'a'))
 
     def racing(payload):
         # Evidence moves between inspect and set_status -> retry (normal), not an error.
@@ -324,7 +330,7 @@ def test_normal_non_acknowledgements_are_not_errors(tmp):
 
 def test_dry_run_writes_nothing(tmp):
     api = setup(tmp)
-    api.add('s1', title='🔴 Plan')
+    api.add('s1', title='🔴 Plan', messages=turn('q', 'done'))
     api.add('l1', profile='local')
     t = Transport(reply('done', 0.9))
     code, out, err = go(t, dry_run=True)
@@ -383,12 +389,12 @@ def test_key_lookup_and_http_errors(tmp):
         if saved_env is not None:
             os.environ['TYPESAFE_API_KEY'] = saved_env
     # Transport errors surface as JevError without the key or body.
-    saved = jev.urllib.request.urlopen
+    saved = jev.jev_client.urllib.request.urlopen
 
     def deny(req, timeout=None):
         assert req.headers['Authorization'] == 'Bearer sekret-2' and timeout == 30
         raise urllib.error.HTTPError(req.full_url, 401, 'nope', {}, io.BytesIO(b'{"detail":"sekret-2"}'))
-    jev.urllib.request.urlopen = deny
+    jev.jev_client.urllib.request.urlopen = deny
     try:
         jev.post_jev({'x': 1}, 'sekret-2')
     except jev.JevError as exc:
@@ -396,7 +402,7 @@ def test_key_lookup_and_http_errors(tmp):
     else:
         raise AssertionError('401 accepted')
     finally:
-        jev.urllib.request.urlopen = saved
+        jev.jev_client.urllib.request.urlopen = saved
 
 
 def test_cli_validation():
@@ -410,6 +416,75 @@ def test_cli_validation():
             raise AssertionError(argv)
 
 
+def test_missing_user_request_is_still_judged(tmp):
+    api = setup(tmp)
+    # The 6-row window can hold only the assistant's final response; that is normal,
+    # not truncation and not "insufficient evidence", so Jev still decides.
+    api.add('s1', messages=[{'role': 'assistant', 'content': 'Review requested: PR 12.'}])
+    t = Transport(reply('review', 0.9))
+    code, out, err = go(t)
+    assert (code, out, err) == (0, 'default: 1 changed\n', '')
+    assert t.payloads[0]['state'] == {'title': 'Plan', 'truncated': False,
+                                      'messages': [{'role': 'assistant',
+                                                    'content': 'Review requested: PR 12.'}]}
+    assert api.data['default']['s1']['title'] == '👀 Plan'
+
+
+def test_rules_never_call_jev(tmp):
+    api = setup(tmp)
+    api.add('ran_tool', messages=[{'role': 'user', 'content': 'run it'},
+                                   {'role': 'assistant', 'content': 'on it',
+                                    'tool_calls': [{'id': 'c1', 'type': 'function'}]},
+                                   {'role': 'tool', 'content': 'output'}])
+    api.add('calls_end', messages=[{'role': 'user', 'content': 'run it'},
+                                    {'role': 'assistant', 'content': '',
+                                     'tool_calls': [{'id': 'c2', 'type': 'function'}]}])
+    api.add('user_last', messages=[{'role': 'user', 'content': 'ship it?'},
+                                   {'role': 'assistant', 'content': 'shipped'},
+                                   {'role': 'user', 'content': 'and now?'}])
+    api.add('empty')
+    api.messages[('default', 'empty')] = []
+    expected = {'ran_tool': '⏳', 'calls_end': '⏳', 'user_last': '🔴', 'empty': '🔴'}
+    # Dry-run still reports them, marked as rules and with no Jev fields, and writes nothing.
+    t = Transport()
+    code, out, err = go(t, dry_run=True)
+    lines = {json.loads(line)['session_id']: json.loads(line) for line in out.splitlines()}
+    assert code == 0 and err == '' and set(lines) == set(expected) and t.payloads == []
+    for sid, emoji in expected.items():
+        assert lines[sid]['chosen'] == emoji, lines[sid]
+        assert lines[sid]['rule'] is True and lines[sid]['jev_choice'] is None
+        assert lines[sid]['confidence'] is None and lines[sid]['probabilities'] is None
+    assert not writes(api) and not (Path(tmp) / 'checkpoints.sqlite3').exists()
+    # The same path persists them: same set_status, same evidence hash and token rules.
+    code, out, err = go(t)
+    assert (code, err, out) == (0, '', 'default: 4 changed\n')
+    for sid, emoji in expected.items():
+        assert api.data['default'][sid]['title'] == emoji + ' Plan', sid
+    assert len(writes(api)) == 4 and not t.payloads
+    assert monitor.pending_work(plugin=P, now=NOW, scope='cloud')[0] == []
+
+
+def test_jev_sees_only_the_final_exchange(tmp):
+    api = setup(tmp)
+    request, answer = 'Q' * 2500, 'A' * 7000 + ' please review'
+    api.add('s1', messages=[{'role': 'user', 'content': 'older request'},
+                            {'role': 'assistant', 'content': 'older answer'},
+                            {'role': 'user', 'content': request},
+                            {'role': 'assistant', 'content': '',
+                             'tool_calls': [{'id': 'c1', 'type': 'function'}]},
+                            {'role': 'tool', 'content': 'tool output'},
+                            {'role': 'assistant', 'content': answer}])
+    t = Transport(reply('review', 0.9))
+    code, out, err = go(t, dry_run=True)
+    assert code == 0 and err == '' and len(t.payloads) == 1
+    state = t.payloads[0]['state']
+    assert [m['role'] for m in state['messages']] == ['user', 'assistant']  # intermediates dropped
+    assert state['messages'][0]['content'] == request[:2000]
+    assert state['messages'][1]['content'] == answer[-6000:]
+    assert state['truncated'] is True
+    assert state['title'] == 'Plan'
+
+
 def run():
     tests = [test_partition_is_disjoint_and_complete, test_monitor_default_scope_is_local,
              test_local_group_never_reaches_transport, test_unknown_groups_fail_closed,
@@ -417,7 +492,8 @@ def run():
              test_low_confidence_is_unresolved, test_invalid_response_sets_nothing_and_fails,
              test_failure_does_not_block_other_sessions, test_normal_non_acknowledgements_are_not_errors,
              test_dry_run_writes_nothing, test_missing_key_fails_before_any_work,
-             test_key_lookup_and_http_errors]
+             test_key_lookup_and_http_errors, test_missing_user_request_is_still_judged,
+             test_rules_never_call_jev, test_jev_sees_only_the_final_exchange]
     for test in tests:
         with TemporaryDirectory() as tmp:
             test(tmp)
@@ -425,7 +501,9 @@ def run():
     test_cli_validation()
     print('PASS: scope partition, local-group never sent (also dry-run), fail-closed groups.yaml, '
           'strict response validation, low confidence -> red, inspect hash/token CAS, '
-          'error isolation, dry-run no writes, key lookup, CLI validation')
+          'error isolation, dry-run no writes, key lookup, CLI validation, '
+          'rule-only statuses (tool/assistant-tool_calls/user/empty) never reach Jev, '
+          'final-exchange payload, missing user request still judged')
 
 
 if __name__ == '__main__':

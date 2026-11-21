@@ -15,7 +15,7 @@ def register(ctx):
         try:
             run = ctx.current_cron_execution()
             cfg = settings()
-            if run is None or run.job_id != cfg.get('publish_job_id') or run.profile != 'mail':
+            if run is None or run.job_id != cfg.get('publish_job_id'):
                 raise ValueError('mail_publish only allowed inside configured mail cron')
             result = publish(home(),params['batch_id'],params['summary'],run.execution_id,cfg['target'])
             return json.dumps(result,ensure_ascii=False)

@@ -1,18 +1,19 @@
 """Conservative Jev reviewer for one explicitly selected Hermes session."""
 import argparse
 import json
-import math
 import os
 import re
-import shlex
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-API_URL = "https://api.typesafe.ai/v1/systemone"
-MODEL = "jev-latest"
+try:  # loaded as a plugin package
+    from . import env_file, jev_client
+except ImportError:  # run as a script, or imported by path in tests
+    import env_file
+    import jev_client
+
+MODEL = jev_client.MODEL
 SESSION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 OPTIONS = ("continue", "stop", "wait")
 MIN_CONFIDENCE = 0.40
@@ -43,25 +44,8 @@ class ReviewError(ValueError):
 
 def _jev_key():
     """Read only the authorized TypeSafe key, without sourcing any .env file."""
-    key = os.environ.get("TYPESAFE_API_KEY")
-    if key:
-        return key
     home = Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes")
-    try:
-        lines = (home / ".env").read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return None
-    for line in lines:
-        name, sep, value = line.partition("=")
-        if sep and name.strip() == "TYPESAFE_API_KEY":
-            value = value.strip()
-            if value and value[0:1] in ("\"", "'"):
-                try:
-                    value = shlex.split(value, comments=False, posix=True)[0]
-                except (ValueError, IndexError):
-                    raise ReviewError("TYPESAFE_API_KEY in .env is malformed")
-            return value or None
-    return None
+    return os.environ.get("TYPESAFE_API_KEY") or env_file.env_file_value(home / ".env", "TYPESAFE_API_KEY")
 
 
 def export_session(session_id, runner=subprocess.run):
@@ -117,24 +101,9 @@ def request_payload(case):
 
 def _parse_response(response):
     try:
-        answer = response["answers"]["decision"]
-        choice = answer["choice"]
-        probabilities = answer["probabilities"]
-        confidence = answer["confidence"]
-    except (KeyError, TypeError):
-        raise ReviewError("Jev response is missing the documented choice fields")
-    if answer.get("type") != "choice" or choice not in OPTIONS:
-        raise ReviewError("Jev returned an unsupported decision")
-    if not isinstance(probabilities, dict) or set(probabilities) != set(OPTIONS):
-        raise ReviewError("Jev probabilities do not match the decision options")
-    values = list(probabilities.values())
-    if any(not isinstance(x, (int, float)) or not math.isfinite(x) or x < 0 or x > 1 for x in values):
-        raise ReviewError("Jev returned invalid probabilities")
-    if abs(sum(values) - 1.0) > 0.02:
-        raise ReviewError("Jev probabilities do not sum to one")
-    if not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
-        raise ReviewError("Jev returned invalid confidence")
-    return choice, float(confidence), probabilities
+        return jev_client.parse_choice(response, "decision", OPTIONS)
+    except jev_client.JevError as exc:
+        raise ReviewError("Jev response rejected: " + str(exc))
 
 
 def decide(case, transport=None, live=False):
@@ -173,20 +142,10 @@ def decide(case, transport=None, live=False):
 
 
 def _post_jev(payload, api_key):
-    body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    if len(body) > 32 * 1024 * 1024:
-        raise ReviewError("Jev request exceeds the documented 32 MiB body limit")
-    request = urllib.request.Request(
-        API_URL,
-        data=body,
-        headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.loads(response.read(4 * 1024 * 1024 + 1))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise ReviewError("Jev request failed; no session was resumed: " + type(exc).__name__)
+        return jev_client.post(payload, api_key)
+    except jev_client.JevError as exc:
+        raise ReviewError("Jev request failed; no session was resumed: " + str(exc))
 
 
 def main(argv=None):

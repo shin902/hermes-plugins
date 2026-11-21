@@ -14,6 +14,14 @@ import urllib.error
 from urllib.parse import urlsplit
 import uuid
 
+from .direct_http import direct_opener
+
+# The dashboard shows summaries with white-space: pre-wrap, so line breaks in the
+# summary string are what separate its points on screen.
+SUMMARY_INSTRUCTION = ('メールを日本語で簡潔に要約。JSONのみ {"summary":"..."}。'
+    '1行目は要点を1文で書き、続く行は日付・金額・締切・依頼などを1項目ずつ「・」で始めて改行(\\n)で区切る。'
+    '1750文字以内。メンション・メディア指定禁止。')
+
 
 class LocalLLM:
     def __init__(self, endpoint, model):
@@ -28,10 +36,7 @@ class LocalLLM:
         if not model or not isinstance(model, str):
             raise ValueError('Local model required')
         self.endpoint, self.model, self.calls = endpoint.rstrip('/'), model, 0
-        class NoRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, *args, **kwargs):
-                raise ValueError('Local inference redirect rejected')
-        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        self.opener = direct_opener()
 
     def __call__(self, instruction, payload):
         self.calls += 1
@@ -79,7 +84,7 @@ def run(home, cfg, llm=None, limit=5):
                 raw = prepare(home)
                 if raw == EMPTY: break
                 current = json.loads(raw)
-                answer = llm('メールを日本語で簡潔に要約。JSONのみ {"summary":"..."}。1750文字以内。メンション・メディア指定禁止。',
+                answer = llm(SUMMARY_INSTRUCTION,
                              {'subject':current['mail'].get('subject',''), 'body':current['mail']['body']})
                 publish(home,current['batch_id'],answer['summary'],'local-'+uuid.uuid4().hex,
                         cfg['target'],notifications=False)

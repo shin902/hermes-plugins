@@ -1,8 +1,22 @@
 """TypeSafe Jev status classifier, run as a Hermes ``no_agent`` cron script.
 
 Per tick: pending sessions of cloud-allowed profiles only (monitor_script scope
-``cloud``) -> ``inspect`` -> one Jev ``choice`` question -> ``set_status`` with that
-inspect's evidence_hash and checkpoint_token. Never calls set_title.
+``cloud``) -> ``inspect`` -> a deterministic rule or one Jev ``choice`` question ->
+``set_status`` with that inspect's evidence_hash and checkpoint_token. Never calls
+set_title.
+
+Rules come first and never reach Jev, because the newest message already decides: a
+``tool`` row, or an assistant row that still carries ``tool_calls``, is work in
+progress (⏳); a ``user`` row or an empty transcript is an open request (🔴). Both
+classifiers read that verdict from the plugin (``inspect`` returns ``rule_status``),
+so the deterministic cases and the evidence are defined once, in ``__init__.py``.
+
+Only a page ending on a final assistant response reaches Jev, which then sees just
+that final exchange: the latest user message (head 2000 chars, the request) and the
+assistant response (tail 6000 chars, where status cues like "please review" live),
+with intermediate tool and planning rows dropped. The user message may be absent
+from the window; that is normal and Jev judges the response alone. ``truncated`` says
+a shown text was cut.
 
 no_agent contract: stdout is delivered verbatim (empty = silent success), nonzero
 exit is an error alert. Success prints one ``<profile>: N changed`` line per profile
@@ -24,24 +38,20 @@ with the local model from disagreement (median 0.65 vs 0.60), so the threshold i
 deliberately low and only catches near-uniform answers (roughly 7-10% of sessions
 at 0.30; 0.50 would turn about a third red).
 
-``--dry-run`` does everything except set_status. ``--recent N`` (dry-run only)
-classifies the N newest eligible sessions regardless of checkpoint, for calibration;
-``--profile`` (repeatable) limits the profiles.
+``--dry-run`` does everything except set_status: one JSON line per session with
+``rule``/``chosen`` (a rule line has null ``jev_choice``, ``confidence`` and
+``probabilities``). ``--recent N`` (dry-run only) classifies the N newest eligible
+sessions regardless of checkpoint, for calibration; ``--profile`` (repeatable) limits
+the profiles.
 """
 import argparse
 import importlib.util
 import json
-import math
 import os
-import re
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-API_URL = 'https://api.typesafe.ai/v1/systemone'
-MODEL = 'jev-latest'
 MIN_CONFIDENCE = 0.30
 QUESTION_ID = 'status'
 # Stable ASCII option keys -> status emoji.
@@ -49,13 +59,15 @@ OPTIONS = {'unresolved': '🔴', 'outbox': '📤', 'review': '👀', 'running': 
 QUESTION = {
     'type': 'choice',
     'instructions': (
-        'Pick the single best status for this session from its latest messages (oldest to newest). '
-        'The title is only a human label; a leading status emoji in it is not evidence. '
-        'The newest unresolved request wins over an older completion: if anything newer than the '
-        'last completion is still open, never choose done. An assistant claiming completion does '
-        'not override a pending check, an unanswered user request, or an error. Choose running only '
-        'when work is genuinely in progress, never for a promise, plan, acknowledgement or mere '
-        'waiting. If no clearer state can be established, choose unresolved.'),
+        'Pick the single best status for this session from its final exchange: the latest user '
+        'request and the assistant\'s final response to it. The user request is context and may '
+        'be absent; then judge the assistant response alone. Long text is cut at the head '
+        'of the request and the end of the response; "truncated" means that happened and the rest '
+        'was not shown. The title is only a human label; a leading status emoji in it is not '
+        'evidence. An assistant claiming completion does not override a pending check, an '
+        'unanswered part of the user request, or an error. Choose running only when work is '
+        'genuinely in progress, never for a promise, plan, acknowledgement or mere waiting. If no '
+        'clearer state can be established, choose unresolved.'),
     'criteria': {
         'unresolved': 'A blocker, error or failure, an open user request that nobody has answered '
                       'yet, or ambiguous or insufficient evidence. Use only when no clearer state can '
@@ -82,46 +94,17 @@ def _load_sibling(name):
 
 monitor = _load_sibling('monitor_script.py')
 PLUGIN = monitor.PLUGIN
-
-
-class JevError(ValueError):
-    """Missing key, transport failure, malformed response, or a privacy refusal."""
+env_file = _load_sibling('env_file.py')
+jev_client = _load_sibling('jev_client.py')
+# Missing key, transport failure, malformed response, or a privacy refusal.
+JevError = jev_client.JevError
+post_jev = jev_client.post
+MODEL = jev_client.MODEL
 
 
 def _jev_key():
     """TYPESAFE_API_KEY from the environment, else parsed (never sourced) from <root>/.env."""
-    key = os.environ.get('TYPESAFE_API_KEY')
-    if key:
-        return key
-    try:
-        text = (PLUGIN._root() / '.env').read_text(encoding='utf-8')
-    except OSError:
-        return None
-    for line in text.splitlines():
-        match = re.fullmatch(r'\s*(?:export\s+)?TYPESAFE_API_KEY\s*=\s*(.*?)\s*', line)
-        if match:
-            return match.group(1).strip('"\'') or None
-    return None
-
-
-def post_jev(payload, key):
-    body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf-8')
-    if len(body) > 32 * 1024 * 1024:
-        raise JevError('request too large')
-    req = urllib.request.Request(API_URL, data=body, method='POST', headers={
-        'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as response:
-            raw = response.read(4 * 1024 * 1024 + 1)
-        if len(raw) > 4 * 1024 * 1024:
-            raise JevError('response too large')
-        return json.loads(raw)
-    except urllib.error.HTTPError as exc:
-        raise JevError('HTTP %d' % exc.code)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-        if isinstance(exc, JevError):
-            raise
-        raise JevError('request failed: ' + type(exc).__name__)
+    return os.environ.get('TYPESAFE_API_KEY') or env_file.env_file_value(PLUGIN._root() / '.env', 'TYPESAFE_API_KEY')
 
 
 def human_title(title):
@@ -132,37 +115,17 @@ def human_title(title):
     return title
 
 
-def build_payload(seen):
-    state = {'title': human_title(seen['title']), 'truncated': seen['truncated'],
-             'messages': seen['messages']}
+def build_payload(state):
     return {'model': MODEL, 'state': state, 'questions': {QUESTION_ID: QUESTION}}
 
 
 def parse_response(response):
-    try:
-        answer = response['answers'][QUESTION_ID]
-        choice, probabilities, confidence = answer['choice'], answer['probabilities'], answer['confidence']
-    except (KeyError, TypeError):
-        raise JevError('response missing choice fields')
-    if answer.get('type') != 'choice' or choice not in OPTIONS:
-        raise JevError('unsupported choice')
-    if not isinstance(probabilities, dict) or set(probabilities) != set(OPTIONS):
-        raise JevError('probabilities do not match options')
-    values = list(probabilities.values())
-    if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or not 0 <= x <= 1
-           for x in values):
-        raise JevError('invalid probabilities')
-    if abs(sum(values) - 1.0) > 0.02:
-        raise JevError('probabilities do not sum to one')
-    if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
-            or not math.isfinite(confidence) or not 0 <= confidence <= 1):
-        raise JevError('invalid confidence')
-    return choice, float(confidence), probabilities
+    return jev_client.parse_choice(response, QUESTION_ID, OPTIONS)
 
 
-def classify(seen, transport):
-    """(emoji, confidence, probabilities, jev_choice) for one inspect result."""
-    choice, confidence, probabilities = parse_response(transport(build_payload(seen)))
+def classify(state, transport):
+    """(emoji, confidence, probabilities, jev_choice) for one Jev state."""
+    choice, confidence, probabilities = parse_response(transport(build_payload(state)))
     emoji = OPTIONS[choice] if confidence >= MIN_CONFIDENCE else OPTIONS['unresolved']
     return emoji, confidence, probabilities, choice
 
@@ -211,11 +174,19 @@ def run(dry_run=False, recent=None, profiles=None, transport=None, now=None, out
             # Defense in depth: re-check the partition right before any network send.
             if not PLUGIN.is_cloud_allowed(profile):
                 raise JevError('privacy refusal')
-            emoji, confidence, probabilities, choice = classify(seen, transport)
+            # The newest row may already decide the status: no network at all then.
+            rule = seen['rule_status'] is not None
+            if rule:
+                emoji, choice, confidence, probabilities = seen['rule_status'], None, None, None
+            else:
+                state = {'title': human_title(seen['title']), 'truncated': seen['truncated'],
+                         'messages': seen['messages']}
+                emoji, confidence, probabilities, choice = classify(state, transport)
             if dry_run:
                 print(json.dumps({'profile': profile, 'session_id': sid, 'title': seen['title'],
-                                  'chosen': emoji, 'jev_choice': choice, 'confidence': confidence,
-                                  'probabilities': probabilities}, ensure_ascii=False), file=out)
+                                  'chosen': emoji, 'rule': rule, 'jev_choice': choice,
+                                  'confidence': confidence, 'probabilities': probabilities},
+                                 ensure_ascii=False), file=out)
                 continue
             result = PLUGIN.perform({'operation': 'set_status', 'profile': profile, 'session_id': sid,
                                      'expected_title': seen['title'], 'status': emoji,

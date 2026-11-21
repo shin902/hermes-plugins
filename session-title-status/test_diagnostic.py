@@ -1,6 +1,7 @@
 """Run: python test_diagnostic.py; no REST or provider calls."""
 import copy
 import importlib.util
+import sys
 import json
 import stat
 from datetime import datetime, timezone
@@ -13,6 +14,7 @@ spec = importlib.util.spec_from_file_location('status_plugin', Path(__file__).wi
 from plugin_test_support import install_stub
 install_stub()
 p = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = p  # the plugin's relative imports need its package registered
 spec.loader.exec_module(p)
 with TemporaryDirectory() as tmp:
     root = Path(tmp) / 'plugin-data/session-title-status'

@@ -2,7 +2,13 @@
 
 `host_exec` runs an arbitrary host command as the user running Hermes, using `/bin/bash -c` and the inherited host environment. Existing host authentication, including `gh`, is available to the extent it is available to that user. This is not a sandbox or an action allowlist: an approved command can read or change anything that user can access.
 
-Every call requests human approval via the public `pre_tool_call` hook with a fresh approval key. Hermes off/YOLO and unattended approval policies can bypass the standard gate. The handler resolves the calling profile's home at call time through the documented Hermes home helper, so it works in any profile where the plugin is enabled. Do not expose this plugin to untrusted agents or mistake an agent confirmation for human approval.
+Every call requests human approval via the public `pre_tool_call` hook with a fresh approval key, and the handler runs a command **only if a human said yes to that exact call**:
+
+1. `pre_tool_call` returns `approve` with a one-time rule key bound to the call's arguments.
+2. `post_approval_response` (fired by the CLI prompt and the gateway/Desktop wait) records a grant only for `choice` `once`/`session`/`always` on that key, never for `smart_*`, `aux_llm`, deny, timeout or cancelled.
+3. The handler consumes one grant for identical arguments (15 min TTL); with none it returns `BLOCKED ... Not run.`
+
+Hermes's gate approves without a prompt under `approvals.mode: off`, `--yolo`, gateway `/yolo`, and cron or single-query approve policies; no response hook fires there, so the handler refuses. As a shortcut the hook blocks before any prompt when `approvals.mode` is `off` (or `config.yaml` is unreadable) or `HERMES_YOLO_MODE`, `HERMES_CRON_SESSION` or `HERMES_SINGLE_QUERY_SESSION` is set. Grants live in process memory, so the plugin must run in the same process as the approval gate (default `plugins.isolation: in_process`). The handler resolves the calling profile's home at call time through the documented Hermes home helper, so it works in any profile where the plugin is enabled. Do not expose this plugin to untrusted agents or mistake an agent confirmation for human approval.
 
 ## Input
 

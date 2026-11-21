@@ -1,5 +1,5 @@
 name: rss-monitor
 version: 3.0.0
-description: Durable RSS collector and confirmed Discord publication on public Hermes APIs
+description: Durable RSS collector and confirmed personal-context RSS archiving on public Hermes APIs
 provides_tools:
   - rss_publish

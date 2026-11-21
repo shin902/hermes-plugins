@@ -10,9 +10,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-spec = importlib.util.spec_from_file_location('host_exec_plugin', Path(__file__).resolve().parents[1] / 'host_exec.py')
-plugin = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(plugin)
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('host_exec_plugin', ROOT / '__init__.py',
+                                              submodule_search_locations=[str(ROOT)])
+package = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = package
+spec.loader.exec_module(package)
+from host_exec_plugin import host_exec as plugin, human_approval
 
 
 class HostExecTests(unittest.TestCase):
@@ -23,8 +27,17 @@ class HostExecTests(unittest.TestCase):
         self.modules = mock.patch.dict(sys.modules, {'hermes_constants': self.helper})
         self.modules.start()
         self.addCleanup(self.modules.stop)
+        self.env = mock.patch.dict(os.environ, {k: '' for k in human_approval.AUTO_APPROVE_ENV})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        plugin._gate.clear()
+
+    def grant(self, args):
+        key = plugin._pre_tool_call('host_exec', args)['rule_key']
+        plugin._post_approval_response(pattern_key='plugin_rule:' + key, choice='once', surface='cli')
 
     def run_command(self, **args):
+        self.grant(args)
         return json.loads(plugin.handle(args))
 
     def test_command_cwd_environment_and_exit(self):
@@ -82,6 +95,7 @@ class HostExecTests(unittest.TestCase):
                      {'command': 'true', 'timeout': True}, {'command': 'true', 'timeout': 0},
                      {'command': 'true', 'timeout': 601}, {'command': 'true', 'extra': 1}]:
             with self.subTest(args=args):
+                self.grant(args)
                 self.assertIn('error', json.loads(plugin.handle(args)))
 
     def test_any_profile_home_is_accepted(self):
@@ -94,7 +108,8 @@ class HostExecTests(unittest.TestCase):
     def test_registration_and_approval(self):
         ctx = mock.Mock()
         plugin.register(ctx)
-        ctx.register_hook.assert_called_once_with('pre_tool_call', plugin._pre_tool_call)
+        ctx.register_hook.assert_any_call('pre_tool_call', plugin._pre_tool_call)
+        ctx.register_hook.assert_any_call('post_approval_response', plugin._post_approval_response)
         self.assertEqual(ctx.register_tool.call_args.kwargs['name'], 'host_exec')
         self.assertIs(ctx.register_tool.call_args.kwargs['handler'], plugin.handle)
         a = plugin._pre_tool_call('host_exec', {'command': 'pwd'})
@@ -103,6 +118,57 @@ class HostExecTests(unittest.TestCase):
         self.assertIn('pwd', a['message'])
         self.assertNotEqual(a['rule_key'], b['rule_key'])
         self.assertIsNone(plugin._pre_tool_call('terminal', {}))
+
+    def write_config(self, text):
+        Path(self.home, 'config.yaml').write_text(text, encoding='utf-8')
+
+    def test_blocks_when_hermes_would_auto_approve(self):
+        clean = {k: '' for k in human_approval.AUTO_APPROVE_ENV}
+        for config in ['approvals:\n  mode: "off"\n', 'approvals:\n  mode: off\n', 'approvals: [\n']:
+            with self.subTest(config=config), mock.patch.dict(os.environ, clean):
+                self.write_config(config)
+                result = plugin._pre_tool_call('host_exec', {'command': 'pwd'})
+                self.assertEqual(result['action'], 'block')
+                self.assertIn('Not run', result['message'])
+        self.write_config('approvals:\n  mode: smart\n')
+        for name in human_approval.AUTO_APPROVE_ENV:
+            with self.subTest(env=name), mock.patch.dict(os.environ, {**clean, name: '1'}):
+                self.assertEqual(plugin._pre_tool_call('host_exec', {'command': 'pwd'})['action'], 'block')
+
+    def test_asks_a_human_in_manual_and_smart_mode(self):
+        clean = {k: '' for k in human_approval.AUTO_APPROVE_ENV}
+        for config in ['approvals:\n  mode: smart\n', 'approvals:\n  mode: manual\n', 'model: x\n']:
+            with self.subTest(config=config), mock.patch.dict(os.environ, clean):
+                self.write_config(config)
+                self.assertEqual(plugin._pre_tool_call('host_exec', {'command': 'pwd'})['action'], 'approve')
+
+    def test_handler_refuses_without_a_recorded_human_yes(self):
+        args = {'command': 'echo should-not-run'}
+        # YOLO / approvals off: the gate approves without a prompt, so no post hook fires.
+        plugin._pre_tool_call('host_exec', args)
+        result = json.loads(plugin.handle(args))
+        self.assertIsNone(result['exit_code'])
+        self.assertIn('Not run', result['error'])
+        self.assertEqual(result['stdout'], '')
+
+    def test_non_human_answers_do_not_grant(self):
+        args = {'command': 'echo x'}
+        for choice, by in [('deny', ''), ('timeout', ''), ('cancelled', ''), ('smart_approve', 'aux_llm'),
+                           ('once', 'aux_llm')]:
+            with self.subTest(choice=choice, by=by):
+                key = plugin._pre_tool_call('host_exec', args)['rule_key']
+                plugin._post_approval_response(pattern_key='plugin_rule:' + key, choice=choice, decided_by=by)
+                self.assertIn('error', json.loads(plugin.handle(args)))
+
+    def test_grant_is_single_use_and_bound_to_args(self):
+        self.grant({'command': 'echo a'})
+        self.assertIn('error', json.loads(plugin.handle({'command': 'echo b'})))
+        self.assertEqual(json.loads(plugin.handle({'command': 'echo a'}))['stdout'].strip(), 'a')
+        self.assertIn('error', json.loads(plugin.handle({'command': 'echo a'})))
+
+    def test_unknown_rule_key_does_not_grant(self):
+        plugin._post_approval_response(pattern_key='plugin_rule:host_exec:forged', choice='once')
+        self.assertIn('error', json.loads(plugin.handle({'command': 'echo x'})))
 
 
 if __name__ == '__main__':

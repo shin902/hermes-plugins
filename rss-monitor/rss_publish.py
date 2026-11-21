@@ -2,10 +2,10 @@
 
 import json
 
-from .settings import settings
+from .settings import RAW_RSS_DIR, settings
 
 SCHEMA = {'name': 'rss_publish',
-        'description': 'Publish the verified summary of the current RSS batch to its fixed Discord destination. Code acknowledges only confirmed delivery. Never blindly retry an unknown/partial delivery.',
+        'description': f'Save the verified summary of the current RSS batch as a Markdown record in the fixed personal-context checkout ({RAW_RSS_DIR}). Code acknowledges only a saved file; a failed save stays queued for the next run.',
         'parameters': {'type': 'object', 'properties': {
             'batch_id': {'type': 'string'}, 'summary': {'type': 'string'}},
             'required': ['batch_id', 'summary'], 'additionalProperties': False}}

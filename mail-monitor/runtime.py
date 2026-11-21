@@ -9,19 +9,12 @@ import uuid
 from contextlib import contextmanager
 from urllib.parse import quote
 
+from .atomic_json import write_json
+
 EMPTY = 'NO_PENDING_MAIL'
 
 def write(p, obj):
-    p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = p.with_suffix('.tmp')
-    with tmp.open('w') as f:
-        os.chmod(tmp, 0o600)
-        json.dump(obj, f, ensure_ascii=False)
-        f.flush(); os.fsync(f.fileno())
-    os.replace(tmp, p)
-    fd = os.open(p.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try: os.fsync(fd)
-    finally: os.close(fd)
+    write_json(p, obj, private=True)
 
 @contextmanager
 def locked(home):

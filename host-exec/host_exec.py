@@ -7,7 +7,8 @@ import selectors
 import signal
 import subprocess
 import time
-import uuid
+
+from .human_approval import HumanApprovalGate
 
 OUTPUT_LIMIT = 65536  # bytes per stream
 DESCRIPTION = ('Run an arbitrary host shell command in an absolute directory. '
@@ -95,7 +96,19 @@ def execute(args):
     return result
 
 
+def _describe(args) -> str:
+    return 'Host shell command requires human approval: ' + json.dumps(args, ensure_ascii=False)
+
+
+_gate = HumanApprovalGate('host_exec', _describe)
+_pre_tool_call = _gate.pre_tool_call
+_post_approval_response = _gate.post_approval_response
+
+
 def handle(args, **_):
+    if not _gate.take_grant(args):
+        return json.dumps({'exit_code': None, 'stdout': '', 'stderr': '', 'timed_out': False,
+                           'truncated': False, 'error': _gate.refusal()}, ensure_ascii=False)
     try:
         return json.dumps(execute(args), ensure_ascii=False)
     except (ValueError, TypeError, PermissionError, OSError) as exc:
@@ -104,15 +117,7 @@ def handle(args, **_):
                            'error': str(exc)}, ensure_ascii=False)
 
 
-def _pre_tool_call(tool_name='', args=None, **_):
-    if tool_name != 'host_exec':
-        return None
-    return {'action': 'approve',
-            'message': 'Host shell command requires human approval: ' + json.dumps(args, ensure_ascii=False),
-            'rule_key': 'host_exec:' + uuid.uuid4().hex}
-
-
 def register(ctx):
-    ctx.register_hook('pre_tool_call', _pre_tool_call)
+    _gate.register(ctx)
     ctx.register_tool(name='host_exec', toolset='host_exec', schema=SCHEMA,
                       handler=handle, description=DESCRIPTION)

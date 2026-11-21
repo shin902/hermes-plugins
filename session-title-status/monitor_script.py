@@ -45,6 +45,7 @@ def _load_plugin():
     if spec is None or spec.loader is None:
         raise RuntimeError('Cannot load session-title-status plugin')
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # the plugin's relative imports need its package registered
     spec.loader.exec_module(module)
     return module
 

@@ -7,6 +7,12 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Optional
 
+try:
+    from agent.session_client_env import bound_client_env
+except ImportError:
+    # Hermes before the shared gateway runs each pane's session in that pane's own process.
+    bound_client_env = None
+
 EVENTS = ["on_session_start","pre_llm_call","post_llm_call","pre_tool_call","post_tool_call","pre_approval_request","post_approval_response","on_session_end","on_session_finalize","on_session_reset"]
 # Why: hook args/results can include full tool payloads. Bound traversal before
 # JSON encoding so status hooks stay best-effort and cheap.
@@ -66,8 +72,20 @@ def _jsonable(value: Any, depth: int = 0, budget: Optional[list[int]] = None) ->
     return _truncate_string(repr(value))
 
 
-def _endpoint_env() -> dict[str, str]:
-    env = dict(os.environ)
+def _pane_env() -> Optional[dict[str, str]]:
+    if bound_client_env is None:
+        return dict(os.environ)
+    # The shared gateway's os.environ is whichever pane started it; unbound events have no proven pane.
+    client_env = bound_client_env()
+    if client_env is None:
+        return None
+    env = dict(client_env)
+    env.setdefault("ORCA_PANE_KEY", env.get("ORCA_AGENT_PANE", ""))
+    env.setdefault("ORCA_AGENT_LAUNCH_TOKEN", env.get("ORCA_AGENT_LAUNCH", ""))
+    return env
+
+
+def _endpoint_env(env: dict[str, str]) -> dict[str, str]:
     endpoint = env.get("ORCA_AGENT_HOOK_ENDPOINT", "")
     if endpoint and os.path.isfile(endpoint):
         try:
@@ -87,7 +105,10 @@ def _endpoint_env() -> dict[str, str]:
 
 
 def _post_to_orca(payload: dict[str, Any]) -> None:
-    env = _endpoint_env()
+    pane_env = _pane_env()
+    if pane_env is None:
+        return
+    env = _endpoint_env(pane_env)
     port = env.get("ORCA_AGENT_HOOK_PORT", "")
     token = env.get("ORCA_AGENT_HOOK_TOKEN", "")
     pane_key = env.get("ORCA_PANE_KEY", "")
@@ -120,7 +141,12 @@ def _post_to_orca(payload: dict[str, Any]) -> None:
 
 
 def _payload_for_event(event_name: str, kwargs: dict[str, Any]) -> dict[str, Any]:
-    payload: dict[str, Any] = {"hook_event_name": event_name, "cwd": os.getcwd()}
+    payload: dict[str, Any] = {"hook_event_name": event_name}
+    try:
+        payload["cwd"] = os.getcwd()
+    except OSError:
+        # Hermes Kanban cleanup can delete a worker's cwd; a status hook must not fail the tool.
+        pass
     for key in SELECTED_KEYS.get(event_name, ()):
         if key in kwargs:
             payload[key] = _jsonable(kwargs[key])

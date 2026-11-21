@@ -24,9 +24,9 @@ def handle(args):
 
 
 def collect_all(args):
-    from .runtime import collect, send
+    from .runtime import collect
     try:
-        feeds, targets = settings()
+        feeds, _ = settings()
     except Exception as exc:
         print(f'RSS settings failed: {exc}', file=sys.stderr)
         return 1
@@ -40,25 +40,14 @@ def collect_all(args):
                 print(f"RSS fetch failed {job_id}: {result['error']}", file=sys.stderr)
             if result.get('alert'):
                 from .runtime import locked, write
-                alert_result = {'status': 'unknown', 'error': 'Notification interrupted'}
-                try:
-                    response = send(targets[job_id],
-                        f"⚠ RSS取得が3時間以上継続して失敗しています。job={job_id}\n{result['error']}")
-                    if (response.get('success') is not True or not isinstance(response.get('message_id'), str)
-                            or not response['message_id'].strip()):
-                        raise RuntimeError('Outage notification failed')
-                    alert_result = {'status': 'delivered', 'message_id': response['message_id']}
-                except Exception as exc:
-                    alert_result = {'status': 'unknown', 'error': str(exc)[:1000]}
-                    raise
-                finally:
-                    # One ATTEMPT per outage, not guaranteed delivery or an automatic retry.
-                    # Uncertain sends are never blindly repeated; native failure lane reports errors.
-                    with locked(job_id) as state_path:
-                        health_path = state_path.with_name(f'{job_id}-health.json')
-                        health = json.loads(health_path.read_text())
-                        health['outage']['notification'] = alert_result
-                        write(health_path, health)
+                # No chat transport remains; the native failure lane is the alert channel.
+                with locked(job_id) as state_path:
+                    health_path = state_path.with_name(f'{job_id}-health.json')
+                    health = json.loads(health_path.read_text())
+                    health['outage']['notification'] = {
+                        'status': 'unknown', 'error': 'Outage alert has no transport'}
+                    write(health_path, health)
+                raise RuntimeError('RSS outage alert has no transport; native failure lane reports it')
         except Exception as exc:
             errors.append(job_id)
             print(f'RSS collection/config/state/notification error {job_id}: {exc}', file=sys.stderr)

@@ -1,5 +1,6 @@
 """Run: python test_status.py (stdlib, no live session reads/writes)."""
 import importlib.util
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -8,6 +9,7 @@ spec = importlib.util.spec_from_file_location('status_plugin', Path(__file__).wi
 from plugin_test_support import install_stub
 install_stub()
 p = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = p  # the plugin's relative imports need its package registered
 spec.loader.exec_module(p)
 # The live list-only kill switch (plugin-data marker) is exercised by test_diagnostic.py.
 p.list_only = lambda: False
@@ -35,13 +37,14 @@ for bad in ('', '   ', chr(0) + 'a', 'x' + chr(0x200b) + 'y', 'x' * 101, None, 7
 
 calls = []
 state = dict(base)
+page = [{'role': 'user', 'content': 'x' * 8000}] * 6  # chronological latest-6 window
 def fake(method, path, body=None, profile='default'):
     calls.append((method, path, body, profile))
     if method == 'PATCH':
         assert set(body) == {'title'}
         state.update(body)
     if '/messages?' in path:
-        return {'session_id': state['id'], 'data': [{'role': 'user', 'content': 'x' * 8000}] * 6}
+        return {'session_id': state['id'], 'data': list(reversed(page))}  # newest-first page
     return {'session': dict(state)}
 p.request = fake
 def inspected():
@@ -68,8 +71,14 @@ assert out['updated'] and out['profile'] == 'coding'
 assert all(c[3] == 'coding' for c in calls[-2:])
 assert p.perform(dict(operation='set_title', session_id=state['id'], expected_title='RSS要約の再取得', title='RSS要約の再取得'))['unchanged']
 result = p.perform(dict(operation='inspect', session_id=state['id']))
-assert len(result['messages']) <= 6
-assert sum(len(m['content']) for m in result['messages']) <= 12000
+# The page ends on a user row: the newest message already decides, no evidence rows.
+assert (result['rule_status'], result['messages'], result['truncated']) == ('🔴', [], False)
+# A final assistant response is the only judged shape: request head, answer tail.
+page[:] = [{'role': 'user', 'content': 'u' * 3000}, {'role': 'assistant', 'content': 'a' * 7000}]
+result = p.perform(dict(operation='inspect', session_id=state['id']))
+assert result['rule_status'] is None and result['truncated'] is True
+assert [m['role'] for m in result['messages']] == ['user', 'assistant']
+assert [len(m['content']) for m in result['messages']] == [2000, 6000]
 state['archived'] = True
 before = sum(c[0] == 'PATCH' for c in calls)
 assert p.perform(dict(operation='set_title', session_id=state['id'], expected_title=state['title'], title='新しい題名'))['skipped'] == 'ineligible'
@@ -92,4 +101,4 @@ for title in ('  spaces ', 'two  spaces', 'x' + chr(0x200b) + 'y', 'x' * 100):
                          expected_title=title, **inspected()))
     assert out['skipped'] == 'API title normalization would alter title'
     assert sum(c[0] == 'PATCH' for c in calls) == before
-print('PASS: source/archive/internal/title exclusions, title preservation, conflict skip, title-only PATCH + GET readback, bounded messages, cross-profile prefix, invalid operation/profile/path/args rejection, unsafe title skip')
+print('PASS: source/archive/internal/title exclusions, title preservation, conflict skip, title-only PATCH + GET readback, rule_status/final-exchange inspect (head 2000 / tail 6000), cross-profile prefix, invalid operation/profile/path/args rejection, unsafe title skip')
