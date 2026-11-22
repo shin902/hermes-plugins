@@ -1,0 +1,31 @@
+# orchestration
+
+Skill-only Hermes plugin with the workflow for handing work to subagents
+(`delegate_task`) and CLI agents (Claude Code, dsh): split the work, write a
+TASK.md spec, dispatch, monitor, review, commit each passing round, and clean
+up.
+
+| Skill | Use |
+| --- | --- |
+| `orchestration:orchestration` | Any time work is too heavy for the main model and goes to a subagent or a CLI worker. |
+
+This skill is authoritative for the workflow. The commands for driving CLI
+workers (`cliw`) stay in the `cli-agent-workers` skill, which describes only
+the delegation mechanics.
+
+The plugin registers no tools, hooks, commands or network access.
+
+## Enable
+
+```sh
+ln -s /home/shi/ghq/github.com/shin902/hermes-plugins/orchestration ~/.hermes/plugins/orchestration
+hermes plugins enable orchestration
+```
+
+Skills appear in the next session.
+
+## Test
+
+```sh
+PYTHONPATH=~/.hermes/hermes-agent python3 -m unittest orchestration/test_plugin.py
+```
