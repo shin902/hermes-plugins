@@ -1,6 +1,7 @@
-"""orchestration registers exactly its one skill and nothing else."""
+"""orchestration registers exactly its skills and nothing else."""
 
 import importlib.util
+import re
 from pathlib import Path
 import sys
 import unittest
@@ -30,22 +31,22 @@ def load():
 
 
 class OrchestrationTest(unittest.TestCase):
-    def test_registers_one_skill_with_matching_frontmatter(self):
+    def test_registers_skills_with_matching_frontmatter(self):
         ctx = Recorder()
         load().register(ctx)
-        self.assertEqual([name for name, _, _ in ctx.skills], ["orchestration"])
-        name, path, description = ctx.skills[0]
-        text = path.read_text(encoding="utf-8")
-        self.assertIn(f"\nname: {name}\n", text)
-        self.assertIn(f'description: "{description}"', text)
-        self.assertNotIn("orca-dsh-relay", text)
+        self.assertEqual([name for name, _, _ in ctx.skills], ["orchestration", "cli-workers"])
+        for name, path, description in ctx.skills:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(f"\nname: {name}\n", text)
+            self.assertIn(f'description: "{description}"', text)
+            self.assertNotIn("orca-dsh-relay", text)
+            self.assertNotIn("/home/", text)
 
     def test_every_linked_file_exists(self):
-        skill = ROOT / "skills" / "orchestration"
-        text = (skill / "SKILL.md").read_text(encoding="utf-8")
-        import re
-        for rel in set(re.findall(r"`((?:references|templates)/[^`]+)`", text)):
-            self.assertTrue((skill / rel).is_file(), rel)
+        for skill in (ROOT / "skills").iterdir():
+            text = (skill / "SKILL.md").read_text(encoding="utf-8")
+            for rel in set(re.findall(r"`((?:references|templates)/[^`]+)`", text)):
+                self.assertTrue((skill / rel).is_file(), f"{skill.name}: {rel}")
 
 
 if __name__ == "__main__":

@@ -1,14 +1,15 @@
-"""Register the orchestration skill only.
+"""Register the orchestration skills only.
 
-The workflow for handing work to subagents and CLI agents. CLI command
-details stay in the cli-agent-workers skill. This plugin provides no tools,
-hooks or commands.
+orchestration: the workflow for handing work to subagents and CLI agents.
+cli-workers: the cliw commands for Claude Code and dsh workers.
+This plugin provides no tools, hooks or commands.
 """
 
 from pathlib import Path
 
 SKILLS = {
     "orchestration": "Use when handing work to subagents or CLI agents.",
+    "cli-workers": "Use when handing a task to Claude Code or dsh via cliw.",
 }
 
 

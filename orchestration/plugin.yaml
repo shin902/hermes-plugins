@@ -1,4 +1,4 @@
 name: orchestration
-version: 0.4.0
+version: 0.5.0
 kind: standalone
-description: "Skill-only plugin with the workflow for handing work to subagents and CLI agents: split, spec, dispatch, review, commit, clean up. No tools or hooks."
+description: "Skill-only plugin with the workflow for handing work to subagents and CLI agents (workflow + cliw commands for Claude Code and dsh). No tools or hooks."

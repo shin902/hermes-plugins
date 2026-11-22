@@ -8,10 +8,10 @@ up.
 | Skill | Use |
 | --- | --- |
 | `orchestration:orchestration` | Any time work is too heavy for the main model and goes to a subagent or a CLI worker. |
+| `orchestration:cli-workers` | The `cliw` commands for handing a task to Claude Code or dsh, plus their setup. |
 
-This skill is authoritative for the workflow. The commands for driving CLI
-workers (`cliw`) stay in the `cli-agent-workers` skill, which describes only
-the delegation mechanics.
+`orchestration` is authoritative for the workflow; `cli-workers` holds only the
+commands. Install paths for a given machine belong in a local skill.
 
 The plugin registers no tools, hooks, commands or network access.
 

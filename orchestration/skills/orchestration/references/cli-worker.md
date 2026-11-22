@@ -1,6 +1,6 @@
 # CLI worker (concepts only)
 
-An external coding CLI started in a separate process or terminal. Concrete commands (`cliw run/wait/send/stop` for Claude Code and dsh) live in `cli-agent-workers`; this file decides how they are used.
+An external coding CLI started in a separate process or terminal. Concrete commands (`cliw run/wait/send/stop` for Claude Code and dsh) live in `orchestration:cli-workers`; this file decides how they are used.
 
 ## Launching
 
