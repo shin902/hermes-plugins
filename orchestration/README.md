@@ -22,7 +22,8 @@ ln -s /home/shi/ghq/github.com/shin902/hermes-plugins/orchestration ~/.hermes/pl
 hermes plugins enable orchestration
 ```
 
-Skills appear in the next session.
+The enable output says where the skill is live. Without a `Live in open chats`
+line, restart the Desktop / dashboard backend.
 
 ## Test
 
