@@ -27,6 +27,12 @@ Install locations are environment-specific and live in a local skill.
   are fine. Tell subagents this explicitly.
 - Start Claude with `--permission-mode bypassPermissions` (cliw's own default
   is `acceptEdits`).
+- **UI implementation goes to Claude Code on Sonnet**: `cliw run --agent claude
+  --model sonnet …`. Do not hand UI work to dsh or to another model.
+- **Every delegation prompt must forbid subagents**: include a line such as
+  "Do not use subagents (the Task/Agent tool or delegate_task); do all the work
+  yourself in this session." in the `cliw run` instruction and in any `cliw
+  send`/`steer` that starts new work.
 
 ## Steps
 
