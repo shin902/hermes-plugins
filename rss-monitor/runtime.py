@@ -11,7 +11,6 @@ import re
 import subprocess
 import sys
 import time
-from typing import NamedTuple
 import uuid
 
 from .atomic_json import write_json as write
@@ -216,43 +215,11 @@ def excerpt(description: str, limit: int = 300) -> str:
     return text if len(text) <= limit else text[:limit] + '…'
 
 
-class Saved(NamedTuple):
-    path: str
-    commit_error: str | None = None
-
-
-def commit_detail(result) -> str:
-    text = (result.stderr or result.stdout).strip()
-    for line in text.splitlines():
-        if 'commit できません' in line:
-            return line.strip()[:1000]
-    return text[:1000] or 'git commit failed'
-
-
-def commit_saved(root: Path) -> str | None:
-    """Commit RAW_RSS_DIR leftovers; the converter only commits when it creates a file."""
-    base = ['git', '-c', f'safe.directory={root}', '-C', str(root)]
-    try:
-        dirty = subprocess.run(base + ['status', '--porcelain', '--', RAW_RSS_DIR],
-                               capture_output=True, text=True)
-        if dirty.returncode != 0 or not dirty.stdout.strip():
-            return None
-        for command in (['add', '--', RAW_RSS_DIR],
-                        ['commit', '-m', 'rss: add saved articles', '--', RAW_RSS_DIR]):
-            result = subprocess.run(base + command, capture_output=True, text=True)
-            if result.returncode != 0:
-                return (result.stderr or result.stdout).strip()[:1000] or 'git commit failed'
-    except OSError as exc:
-        return str(exc)[:1000]
-    return None
-
-
-def archive(target: str, entry: dict) -> Saved:
+def archive(target: str, entry: dict) -> str:
     """Save one article through the checkout's own converter.
 
-    The saved file is the receipt. A commit failure is reported, never fatal: the file is
-    already on disk and the converter's `git add -- RAW_RSS_DIR` sweeps leftovers next time it
-    creates an article.
+    The saved file is the receipt. personal-context is not a git repository, so nothing is
+    committed.
     """
     root = sink_root(target)
     script = root / 'scripts/rss_to_raw.py'
@@ -263,19 +230,13 @@ def archive(target: str, entry: dict) -> Saved:
     for key in ('HOME', 'USER'):
         if os.environ.get(key):
             env[key] = os.environ[key]
-    result = subprocess.run([PYTHON, str(script), '--root', str(root), '--commit'],
+    result = subprocess.run([PYTHON, str(script), '--root', str(root)],
                             input=json.dumps(entry, ensure_ascii=False), text=True,
                             capture_output=True, env=env, cwd=str(root), timeout=120)
-    lines = result.stdout.splitlines()
-    created = any(line.lstrip().startswith('作成 ') for line in lines)
-    for line in lines:
+    for line in result.stdout.splitlines():
         match = SAVED_PATH.search(line)
         if match and (root / match.group()).is_file():
-            if created:
-                return Saved(match.group(),
-                             None if result.returncode == 0 else commit_detail(result))
-            # Nothing was written, so the converter never attempted its commit.
-            return Saved(match.group(), commit_saved(root))
+            return match.group()
     raise RuntimeError('Article not saved: '
                        + ((result.stderr or result.stdout).strip()[:1000] or 'no output'))
 
@@ -315,7 +276,7 @@ def publish(job_id: str, execution_id: str, batch_id: str, text: str,
                        sending_started_at=time.time())
         write(path, state)  # Before the archive side effect; survives SIGKILL.
         try:
-            saved, commit_error = saver(target, entry)
+            saved = saver(target, entry)
             if (not isinstance(saved, str) or not SAVED_PATH.fullmatch(saved)
                     or not (sink_root(target) / saved).is_file()):
                 raise RuntimeError(f'Article save not confirmed: {saved!r}')
@@ -326,10 +287,7 @@ def publish(job_id: str, execution_id: str, batch_id: str, text: str,
             reset_batch(current, str(exc) or type(exc).__name__)
             write(path, state)
             raise
-        if commit_error:
-            state['last_commit_error'] = commit_error
-        else:
-            state.pop('last_commit_error', None)
+        state.pop('last_commit_error', None)  # Left by the git era; no longer produced.
         state['last_delivery'] = {**current, 'status': 'delivered', 'delivered_at': time.time()}
         state['current'] = None
         write(path, state)

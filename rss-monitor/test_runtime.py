@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -44,7 +43,7 @@ class StateTests(unittest.TestCase):
             self.assertTrue(r.collect('job',FEED)['ok'])
         return json.loads(r.prepare('job'))['batch_id']
     def saver(self,target,entry):
-        return r.Saved(SAVED)
+        return SAVED
     def test_no_items_is_stable_and_no_fetch_in_monitor(self):
         with patch.object(r,'fetch_feed',side_effect=AssertionError('must not fetch')):
             self.assertEqual(r.prepare('job'),r.EMPTY_OUTPUT)
@@ -63,7 +62,7 @@ class StateTests(unittest.TestCase):
         def save(*args):
             saves.append(args)
             self.assertEqual(r.read(self.path)['current']['status'],'sending')
-            return r.Saved(SAVED)
+            return SAVED
         result=r.publish('job','execution',batch,TEXT,self.target,saver=save)
         self.assertEqual(result['message_ids'],[SAVED])
         state=r.read(self.path)
@@ -78,7 +77,7 @@ class StateTests(unittest.TestCase):
         seen={}
         def save(target,entry):
             seen.update(target=target,entry=entry)
-            return r.Saved(SAVED)
+            return SAVED
         r.publish('job','execution',batch,TEXT,self.target,saver=save)
         self.assertEqual(seen['target'],self.target)
         self.assertEqual(seen['entry'],{'url':ITEM['url'],'feed':FEED,'title':'New','published':'today',
@@ -88,7 +87,7 @@ class StateTests(unittest.TestCase):
         batch=self.pending()
         seen={}
         r.publish('job','execution',batch,TEXT,self.target,
-                  saver=lambda target,entry: seen.update(entry=entry) or r.Saved(SAVED))
+                  saver=lambda target,entry: seen.update(entry=entry) or SAVED)
         self.assertEqual(seen['entry']['feed'],f'テスト RSS要約 ({FEED})')
         self.assertEqual(seen['entry']['summary_by'],'hermes cron job (テスト RSS要約)')
     def test_unreadable_jobs_file_falls_back_to_feed_url(self):
@@ -96,7 +95,7 @@ class StateTests(unittest.TestCase):
         batch=self.pending()
         seen={}
         r.publish('job','execution',batch,TEXT,self.target,
-                  saver=lambda target,entry: seen.update(entry=entry) or r.Saved(SAVED))
+                  saver=lambda target,entry: seen.update(entry=entry) or SAVED)
         self.assertEqual(seen['entry']['feed'],FEED)
         self.assertEqual(seen['entry']['summary_by'],'hermes cron job')
     def test_excerpt_is_collapsed_and_truncated_at_300_characters(self):
@@ -145,7 +144,7 @@ class StateTests(unittest.TestCase):
         entries=[]
         def save(target,entry):
             entries.append(entry['url'])
-            return r.Saved(SAVED)
+            return SAVED
         r.publish('job','execution',batch,TEXT,self.target,saver=save)
         self.assertEqual(entries,[ITEM['url']])
     def test_unconfirmed_save_paths_do_not_ack_and_stay_retryable(self):
@@ -154,7 +153,7 @@ class StateTests(unittest.TestCase):
                 r.write(self.path,r.initial(FEED,[]))
                 batch=self.pending()
                 with self.assertRaises(RuntimeError):
-                    r.publish('job','execution',batch,TEXT,self.target,saver=lambda *args: (saved,None))
+                    r.publish('job','execution',batch,TEXT,self.target,saver=lambda *args: saved)
                 current=r.read(self.path)['current']
                 self.assertEqual(current['status'],'ready')
                 self.assertIn('not confirmed',current['last_error'])
@@ -208,7 +207,7 @@ class StateTests(unittest.TestCase):
         with self.assertRaises(ValueError):r.prepare('job')
         r.write(self.path,r.initial(FEED,[]))
         batch=self.pending()
-        with self.assertRaises(RuntimeError):r.publish('job','e',batch,TEXT,self.target,saver=lambda *a:(True,None))
+        with self.assertRaises(RuntimeError):r.publish('job','e',batch,TEXT,self.target,saver=lambda *a:True)
         self.assertEqual(r.read(self.path)['current']['status'],'ready')
     def test_outage_alert_is_recorded_and_surfaces_native_failure(self):
         r.write(self.path.with_name('job-health.json'),{'status':'fetch_failed','outage':{'first_failure_at':1,'failures':4,'alert_attempted':False}})
@@ -338,7 +337,7 @@ class StateTests(unittest.TestCase):
 
 @unittest.skipUnless(SOURCE.is_file(), f'personal-context converter not found: {SOURCE}')
 class ArchiveTests(unittest.TestCase):
-    """Real rss_to_raw.py in a throwaway checkout; never touches the live repository."""
+    """Real rss_to_raw.py in a throwaway personal-context folder; never touches the live one."""
     def setUp(self):
         self.directory=tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
@@ -351,30 +350,17 @@ class ArchiveTests(unittest.TestCase):
         self.addCleanup(profile.stop)
         self.root=base/'personal-context'
         (self.root/'scripts').mkdir(parents=True)
+        (self.root/'raw').mkdir()
         shutil.copy2(SOURCE,self.root/'scripts/rss_to_raw.py')
-        self.git('init','-q')
-        self.git('config','user.name','test')
-        self.git('config','user.email','test@example.com')
-        self.git('commit','-q','--allow-empty','-m','init')
         self.target=f'personal-context:{self.root}'
         self.path=self.home/'cron/rss-monitor/job.json'
         r.write(self.path,r.initial(FEED,[]))
-    def git(self,*args):
-        return subprocess.run(['git','-C',str(self.root),*args],capture_output=True,text=True,check=True)
-    def commits(self):
-        return int(self.git('rev-list','--count','HEAD').stdout)
     def pending(self,item=ITEM):
         with patch.object(r,'fetch_feed',return_value=[item]):
             self.assertTrue(r.collect('job',FEED)['ok'])
         return json.loads(r.prepare('job'))['batch_id']
-    def reject_commits(self):
-        hook=self.root/'.git/hooks/pre-commit'
-        hook.write_text('#!/bin/sh\necho rejected >&2\nexit 1\n')
-        hook.chmod(0o755)
-        return hook
-    def test_saves_article_and_acks_after_confirmed_commit(self):
+    def test_saves_article_and_acks(self):
         batch=self.pending()
-        before=self.commits()
         result=r.publish('job','execution',batch,TEXT,self.target)
         self.assertTrue(result['success'])
         saved=result['message_ids'][0]
@@ -387,29 +373,26 @@ class ArchiveTests(unittest.TestCase):
         self.assertIn('## 抜粋\n\nActual fixture',text)
         self.assertIn('## 要約（AI: hermes cron job (テスト RSS要約)）',text)
         self.assertIn(TEXT,text)
-        self.assertEqual(self.commits(),before+1)
+        self.assertFalse((self.root/'.git').exists())
         state=r.read(self.path)
         self.assertIsNone(state['current'])
         self.assertEqual(state['last_delivery']['message_ids'],[saved])
         self.assertNotIn('last_commit_error',state)
-    def test_existing_file_is_confirmed_without_rewrite_or_commit(self):
+    def test_existing_file_is_confirmed_without_rewrite(self):
         batch=self.pending()
         saved=r.publish('job','execution',batch,TEXT,self.target)['message_ids'][0]
         content=(self.root/saved).read_bytes()
-        before=self.commits()
         r.write(self.path,r.initial(FEED,[]))
         again=self.pending()
         result=r.publish('job','execution',again,TEXT,self.target)
         self.assertEqual(result['message_ids'],[saved])
         self.assertEqual((self.root/saved).read_bytes(),content)
-        self.assertEqual(self.commits(),before)
         self.assertIsNone(r.read(self.path)['current'])
     def test_failed_save_is_retried_without_duplicates(self):
         script=self.root/'scripts/rss_to_raw.py'
         good=script.read_bytes()
         script.write_text('import sys' + chr(10) + 'sys.exit(3)' + chr(10))
         batch=self.pending()
-        before=self.commits()
         with self.assertRaises(RuntimeError):
             r.publish('job','execution',batch,TEXT,self.target)
         current=r.read(self.path)['current']
@@ -420,45 +403,11 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(json.loads(r.prepare('job'))['batch_id'],batch)
         saved=r.publish('job','execution',batch,TEXT,self.target)['message_ids'][0]
         self.assertEqual([p.resolve() for p in (self.root/RSS).rglob('*.md')],[(self.root/saved).resolve()])
-        self.assertEqual(self.commits(),before+1)
-    def test_rejected_commit_still_acknowledges_the_saved_file(self):
-        self.reject_commits()
-        batch=self.pending()
-        before=self.commits()
-        result=r.publish('job','execution',batch,TEXT,self.target)
-        self.assertTrue(result['success'])
-        saved=result['message_ids'][0]
-        self.assertTrue((self.root/saved).is_file())
-        self.assertEqual(self.commits(),before)
+    def test_stale_commit_error_is_cleared(self):
         state=r.read(self.path)
-        self.assertIsNone(state['current'])
-        self.assertEqual(state['last_delivery']['message_ids'],[saved])
-        self.assertIn('rejected',state['last_commit_error'])
-        self.assertTrue(r.publish('job','execution',batch,TEXT,self.target)['already_delivered'])
-    def test_retried_save_commits_the_leftover_file(self):
-        hook=self.reject_commits()
-        saved=r.publish('job','execution',self.pending(),TEXT,self.target)['message_ids'][0]
-        before=self.commits()
-        hook.unlink()
-        state=r.read(self.path)
-        state['pending']=[ITEM]
+        state['last_commit_error']='fatal: not a git repository'
         r.write(self.path,state)
-        again=json.loads(r.prepare('job'))['batch_id']
-        self.assertEqual(r.publish('job','execution',again,TEXT,self.target)['message_ids'],[saved])
-        self.assertEqual(self.commits(),before+1)
-        self.assertIn(saved,self.git('ls-files',RSS).stdout.split())
-        self.assertNotIn('last_commit_error',r.read(self.path))
-    def test_next_article_commits_leftovers_in_one_commit(self):
-        hook=self.reject_commits()
-        first=r.publish('job','execution',self.pending(),TEXT,self.target)['message_ids'][0]
-        before=self.commits()
-        hook.unlink()
-        text='Verified summary and original source: '+ITEM2['url']
-        second=r.publish('job','execution',self.pending(ITEM2),text,self.target)['message_ids'][0]
-        tracked=self.git('ls-files',RSS).stdout.split()
-        self.assertIn(first,tracked)
-        self.assertIn(second,tracked)
-        self.assertEqual(self.commits(),before+1)
+        r.publish('job','execution',self.pending(),TEXT,self.target)
         self.assertNotIn('last_commit_error',r.read(self.path))
 
 if __name__=='__main__':unittest.main(verbosity=2)
