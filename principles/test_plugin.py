@@ -189,12 +189,15 @@ class UsageTest(Env):
         self.assertEqual(json.loads(self.store.read_text())["files"][str(q)]["modified"], 1)
 
     def test_cron_reads_are_not_counted(self):
-        plugin.section({"cwd": "", "platform": "cron", "session_id": "cron-1", "conversation_id": "conv-1"})
         q = str(self.g / "scope/q.md")
+        with mock.patch.object(plugin.os, "getpid", return_value=111):  # cron worker process
+            plugin.section({"cwd": "", "platform": "cron", "session_id": "cron-1", "conversation_id": "conv-1"})
+            plugin.on_tool("read_file", {"path": q}, task_id="other-id")
         plugin.on_tool("read_file", {"path": q}, task_id="cron-1")
         plugin.on_tool("read_file", {"path": q}, task_id="", conversation_id="conv-1")
         plugin.on_tool("read_file", {"path": q}, task_id="desk-1")
         self.assertEqual(json.loads(self.store.read_text())["files"][q]["reads"], 1)
+        plugin._CRON_PIDS.clear()
 
     def test_hook_never_raises(self):
         with mock.patch.object(core, "record_reads", side_effect=OSError("boom")):
