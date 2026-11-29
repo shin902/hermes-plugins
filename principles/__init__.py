@@ -56,6 +56,8 @@ def on_tool(tool_name: str = "", args=None, result: str = "", task_id: str = "",
     if tool_name not in core.READ_TOOLS or not args:
         return
     try:
+        if _CTX is not None and _CTX.session_source() == "cron":
+            return  # the weekly review reads every file; it must not inflate usage
         paths = core.extract_paths(args)
         store = core.usage_path(_root()) if paths else None
         if store:
