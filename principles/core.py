@@ -125,7 +125,8 @@ def render_part(label: str, pdir: Path) -> str:
         return ""
     if not body:
         return ""
-    return clip(f"### {label}（{index}）\n{absolutize_links(body, pdir)}", PART_MAX, index)
+    return clip(f"### {label}（{index}）\nリンクは {pdir}/ からの相対パス。読むときは絶対パスにして read_file に渡す。\n{body}",
+                PART_MAX, index)
 
 
 def scopes(cwd: str | None, root: Path | None) -> list[tuple[str, Path]]:
@@ -248,7 +249,7 @@ def record_injection(dirs: list[Path], store: Path, info: dict | None = None) ->
         _save(store, data)
 
 
-def record_reads(paths: Iterable[str], store: Path) -> int:
+def record_reads(paths: Iterable[str], store: Path, reader: dict | None = None) -> int:
     hits = [Path(p) for p in paths if Path(p).is_file()]
     if not hits:
         return 0
@@ -259,5 +260,7 @@ def record_reads(paths: Iterable[str], store: Path) -> int:
             entry = _touch(data["files"], p, stamp)
             entry["reads"] = entry.get("reads", 0) + 1
             entry["last_read"] = stamp
+        if reader:
+            data["last_reader"] = {"at": stamp, **reader}
         _save(store, data)
     return len(hits)

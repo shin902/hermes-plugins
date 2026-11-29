@@ -54,7 +54,9 @@ def section(session_info) -> str:
     try:
         core.record_injection(dirs, core.usage_path(root), {
             "cwd": cwd or "", "profile": session_info.get("profile_name", ""),
-            "platform": session_info.get("platform", ""), "chars": len(text)})
+            "platform": session_info.get("platform", ""), "chars": len(text), "pid": os.getpid(),
+            "session_id": str(session_info.get("session_id", "")),
+            "conversation_id": str(session_info.get("conversation_id", ""))})
     except Exception:
         log.exception("principles: usage write failed")
     return text
@@ -70,7 +72,7 @@ def on_tool(tool_name: str = "", args=None, result: str = "", task_id: str = "",
         paths = core.extract_paths(args)
         store = core.usage_path(_root()) if paths else None
         if store:
-            core.record_reads(paths, store)
+            core.record_reads(paths, store, {"pid": os.getpid(), "ids": sorted(ids), "kw": sorted(_kw)})
     except Exception:
         log.exception("principles: read tracking failed")
 

@@ -98,7 +98,8 @@ class RenderTest(Env):
         text, dirs = core.render(None, self.root)
         self.assertEqual(dirs, [self.g])
         self.assertIn("skill `principles:manage`", text)
-        self.assertIn(f"]({self.g}/scope/q.md)", text)
+        self.assertIn("](scope/q.md)", text)
+        self.assertIn(f"リンクは {self.g}/ からの相対パス", text)
         self.assertIn("](https://x.com/a)", text)
         self.assertNotIn("### プロジェクト", text)
 
@@ -107,7 +108,8 @@ class RenderTest(Env):
         text, dirs = core.render(str(self.repo / "src"), self.root)
         self.assertEqual(dirs, [self.g, self.proj / "principles"])
         self.assertIn(f"### プロジェクト app（{self.proj}/principles/PRINCIPLES.md）", text)
-        self.assertIn(f"]({self.proj}/principles/a.md#x)", text)
+        self.assertIn("](a.md#x)", text)
+        self.assertIn(f"リンクは {self.proj}/principles/ からの相対パス", text)
         self.assertLess(text.index("共通"), text.index("プロジェクト app"))
 
     def test_project_from_cwd_inside_project_dir_and_by_name(self):
@@ -205,6 +207,16 @@ class UsageTest(Env):
 
 
 class ReportTest(Env):
+    def test_report_flags_clipped_index(self):
+        (self.g / "PRINCIPLES.md").write_text("- 行\n" * 2000, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("_principles_report2", ROOT / "report.py")
+        report = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(report)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            report.main([])
+        self.assertIn("超過して末尾が切れている", out.getvalue())
+
     def test_flags_orphans_broken_links_and_stale(self):
         (self.g / "orphan.md").write_text("o", encoding="utf-8")
         (self.g / "scope" / "q.md").write_text("[x](gone.md)", encoding="utf-8")

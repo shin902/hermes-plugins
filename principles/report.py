@@ -68,10 +68,11 @@ def main(argv=None) -> int:
     cutoff = datetime.now(timezone.utc) - timedelta(days=a.stale_days)
     for root in roots:
         index = root / core.INDEX_NAME
-        size = len(index.read_text(encoding="utf-8"))
+        size = len(core.render_part("x", root))  # what is actually injected, base-path line included
         print(f"## {root}\n")
-        print(f"- PRINCIPLES.md: {size} 字（注入上限 {core.PART_MAX} 字"
-              f"{'、超過' if size > core.PART_MAX else ''}）")
+        clipped = "注入上限" in core.render_part("x", root)
+        print(f"- PRINCIPLES.md: 注入時 {size} 字（上限 {core.PART_MAX} 字"
+              f"{'、超過して末尾が切れている' if clipped else ''}）")
         seen, broken = reachable(root)
         print("\n| file | kind | reads | last_read | injected | first_seen | mtime | modified |")
         print("|---|---|---|---|---|---|---|---|")
