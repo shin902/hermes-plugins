@@ -18,7 +18,7 @@ The plugin registers no tools, hooks, commands or network access.
 ## Enable
 
 ```sh
-ln -s /home/shi/ghq/github.com/shin902/hermes-plugins/orchestration ~/.hermes/plugins/orchestration
+ln -s ~/ghq/github.com/shin902/hermes-plugins/orchestration ~/.hermes/plugins/orchestration
 hermes plugins enable orchestration
 ```
 

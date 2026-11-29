@@ -23,7 +23,7 @@ RSS=rss_settings.RAW_RSS_DIR
 SAVED=f'{RSS}/2026-11/rss-0123456789ab.md'
 ITEM2={'id':'next','url':'https://example.com/next','title':'Next','published':'today','description':'Second fixture'}
 TEXT='検証済みの記事について説明します。出典と元の記事URLはこちらです。 https://example.com/new'
-SOURCE=Path(os.environ.get('PERSONAL_CONTEXT_ROOT','/home/shi/Documents/obsidian-2/personal-context'))/'scripts/rss_to_raw.py'
+SOURCE=Path(os.path.expanduser(os.environ.get('PERSONAL_CONTEXT_ROOT','~/Documents/obsidian-2/personal-context')))/'scripts/rss_to_raw.py'
 
 class StateTests(unittest.TestCase):
     def setUp(self):
