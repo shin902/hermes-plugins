@@ -1,0 +1,8 @@
+name: principles
+version: 0.1.0
+kind: standalone
+description: "Injects the principle link index (global + the project matched from the session cwd, read from a Project Memory root) into every new session, counts reads of principle files for pruning, and ships the principles:manage skill."
+requires_hermes: ">=0.22.2"
+provides_hooks:
+  - post_tool_call
+provides_tools: []
