@@ -33,9 +33,6 @@ class Recorder:
         self.sections, self.hooks, self.skills = [], [], []
         self.settings, self.asked = settings or {}, []
 
-    def session_source(self):
-        return getattr(self, "source", "desktop")
-
     def get_config(self, key, default=None):
         self.asked.append(key)
         return self.settings.get(key, default)
@@ -192,15 +189,12 @@ class UsageTest(Env):
         self.assertEqual(json.loads(self.store.read_text())["files"][str(q)]["modified"], 1)
 
     def test_cron_reads_are_not_counted(self):
-        ctx = Recorder({"projects_root": str(self.root)})
-        plugin.register(ctx)
-        self.addCleanup(setattr, plugin, "_CTX", None)
-        ctx.source = "cron"
-        plugin.on_tool("read_file", {"path": str(self.g / "scope/q.md")})
-        self.assertFalse(self.store.exists())
-        ctx.source = "desktop"
-        plugin.on_tool("read_file", {"path": str(self.g / "scope/q.md")})
-        self.assertEqual(json.loads(self.store.read_text())["files"][str(self.g / "scope/q.md")]["reads"], 1)
+        plugin.section({"cwd": "", "platform": "cron", "session_id": "cron-1", "conversation_id": "conv-1"})
+        q = str(self.g / "scope/q.md")
+        plugin.on_tool("read_file", {"path": q}, task_id="cron-1")
+        plugin.on_tool("read_file", {"path": q}, task_id="", conversation_id="conv-1")
+        plugin.on_tool("read_file", {"path": q}, task_id="desk-1")
+        self.assertEqual(json.loads(self.store.read_text())["files"][q]["reads"], 1)
 
     def test_hook_never_raises(self):
         with mock.patch.object(core, "record_reads", side_effect=OSError("boom")):

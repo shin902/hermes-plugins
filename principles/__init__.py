@@ -20,6 +20,7 @@ MANAGE_DESCRIPTION = "Use when adding or pruning principles. Keep the index thin
 
 
 _CTX = None
+_SKIP_SESSIONS: set[str] = set()  # cron sessions seen at render time; their reads are not usage
 
 
 def _root():
@@ -34,6 +35,10 @@ def _root():
 
 def section(session_info) -> str:
     try:
+        if session_info.get("platform") == "cron":
+            for key in ("session_id", "conversation_id"):
+                if session_info.get(key):
+                    _SKIP_SESSIONS.add(str(session_info[key]))
         root = _root()
         cwd = session_info.get("cwd") or None
         text, dirs = core.render(cwd, root)
@@ -56,7 +61,8 @@ def on_tool(tool_name: str = "", args=None, result: str = "", task_id: str = "",
     if tool_name not in core.READ_TOOLS or not args:
         return
     try:
-        if _CTX is not None and _CTX.session_source() == "cron":
+        ids = {str(v) for v in (task_id, _kw.get("session_id"), _kw.get("conversation_id")) if v}
+        if ids & _SKIP_SESSIONS:
             return  # the weekly review reads every file; it must not inflate usage
         paths = core.extract_paths(args)
         store = core.usage_path(_root()) if paths else None
