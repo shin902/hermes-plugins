@@ -41,6 +41,16 @@ HEADER = (
     f"`{MANAGE_SKILL}` を読む。「スキル」欄に挙がったスキルは、その作業の前に読む。"
 )
 
+# For CLI workers (dsh, Claude Code) that get the index through render_cli.py:
+# they have no Hermes skills and run unattended, so the header names neither.
+WORKER_HEADER = (
+    "## プリンシプル\n"
+    "判断や設計を迫られたら、まず下の原則で決められないか考える。"
+    "当てはまる行があればリンク先のファイルを読んで従う。"
+    "原則で決められないときは「原則の情報不足」として扱う。元に戻せる判断なら進めて報告し、"
+    "戻せない判断は実行せずに報告する。どちらの場合も、足すべき原則の案を1本添える。"
+)
+
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
 _PATH = re.compile(r"(/[^\s\"'`<>|;&(){}\[\]]*?/" + DIR_NAME + r"/[^\s\"'`<>|;&(){}\[\]]+?\.md)(?![\w.-])")
 _REPO = re.compile(r"^\s*-\s*Repository:\s*`?(/[^`\s]+)`?\s*$", re.M)
@@ -117,7 +127,7 @@ def clip(text: str, limit: int, index: Path) -> str:
     return text[: max(0, limit - len(note))].rstrip() + note
 
 
-def render_part(label: str, pdir: Path) -> str:
+def render_part(label: str, pdir: Path, reader: str = "read_file") -> str:
     index = pdir / INDEX_NAME
     try:
         body = index.read_text(encoding="utf-8").strip()
@@ -125,7 +135,7 @@ def render_part(label: str, pdir: Path) -> str:
         return ""
     if not body:
         return ""
-    return clip(f"### {label}（{index}）\nリンクは {pdir}/ からの相対パス。読むときは絶対パスにして read_file に渡す。\n{body}",
+    return clip(f"### {label}（{index}）\nリンクは {pdir}/ からの相対パス。読むときは絶対パスにして {reader} に渡す。\n{body}",
                 PART_MAX, index)
 
 
@@ -139,10 +149,11 @@ def scopes(cwd: str | None, root: Path | None) -> list[tuple[str, Path]]:
     return [(label, d) for label, d in out if (d / INDEX_NAME).is_file()]
 
 
-def render(cwd: str | None, root: Path | None) -> tuple[str, list[Path]]:
-    parts, dirs = [HEADER], []
+def render(cwd: str | None, root: Path | None, header: str = HEADER,
+           reader: str = "read_file") -> tuple[str, list[Path]]:
+    parts, dirs = [header], []
     for label, pdir in scopes(cwd, root):
-        part = render_part(label, pdir)
+        part = render_part(label, pdir, reader)
         if part:
             parts.append(part)
             dirs.append(pdir)

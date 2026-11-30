@@ -159,6 +159,32 @@ class RenderTest(Env):
         self.assertEqual(data["last_render"]["profile"], "default")
 
 
+class WorkerCliTest(Env):
+    """render_cli.py feeds dsh (plugin) and Claude Code (SessionStart hook)."""
+
+    def run_cli(self, *args, stdin=""):
+        import subprocess
+        r = subprocess.run([sys.executable, "-I", str(ROOT / "render_cli.py"), "--root", str(self.root), *args],
+                           input=stdin, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_cwd_selects_project_with_worker_header(self):
+        self.project_index()
+        out = self.run_cli("--cwd", str(self.repo / "src"))
+        self.assertIn("### プロジェクト app", out)
+        self.assertNotIn("principles:manage", out)
+        self.assertNotIn("read_file", out)
+        self.assertIn("ファイル読み取りツール", out)
+
+    def test_hook_json_cwd_and_empty_root(self):
+        self.project_index()
+        self.assertIn("### プロジェクト app", self.run_cli("--hook-json", stdin=json.dumps({"cwd": str(self.repo)})))
+        self.assertIn("### 共通", self.run_cli("--hook-json", stdin="not json"))
+        (self.g / "PRINCIPLES.md").unlink()
+        self.assertEqual(self.run_cli("--cwd", str(self.tmp)), "")
+
+
 class UsageTest(Env):
     def test_section_records_injection_and_first_seen(self):
         plugin.section({"cwd": ""})

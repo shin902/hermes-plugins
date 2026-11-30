@@ -16,6 +16,10 @@ The canonical store is a Project Memory root (`projects_root` in
 - `post_tool_call` counts reads (`read_file` / `terminal` / `execute_code` naming an existing principle file);
   each injection also records first-seen, mtime and modification count.
   Store: `<hermes root>/plugin-data/principles/usage.json` (override: `HERMES_PRINCIPLES_USAGE`).
+- `render_cli.py`: prints the same index for harnesses outside Hermes (`--cwd`, or `--hook-json` for a
+  Claude Code hook payload on stdin), with a worker header (no Hermes skill, no `read_file`). It does not
+  record usage. Callers: the dsh plugin `hermes-config/cli-workers/dsh-principles/` and the sandbox Claude
+  Code `SessionStart` hook.
 - Skill `principles:manage`: rules for adding, merging and pruning.
 - `report.py`: read-only report (usage table, over-budget index, orphans, broken links, never-read files).
 
