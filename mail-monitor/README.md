@@ -12,7 +12,7 @@ Native Hermes plugin, no core edits, internal function replacements, background 
   is cleared. Collection job `5f422d97eaf3` remains active and unchanged.
   Both final/failure delivery targets are local. No extra scheduler was added.
 - `mail-process-local` consumes the same pending/current queue. It summarizes
-  through the configured numeric LAN endpoint/model only (qwen3.8-flash-next).
+  through the configured numeric LAN endpoint/model only (inkling-2-mini).
   No Hermes agent, cloud provider, tools, profile history or fallback routing
   sees original mail. HTTP proxies and redirects are disabled; public endpoints
   and DNS hostnames are rejected. Endpoint failure retains the ready batch.
@@ -83,7 +83,7 @@ Node dependencies are separately installed in the plugin directory and locked in
 - Full text bodies are retained for the web reader. Only the LLM handoff is truncated at 24000 characters, with an explicit notice. Summary must fit one Discord text message.
 - Discord receipt IDs are not exactly-once guarantees. Ambiguous sends remain retained/held.
 - `mail_publish` validates ownership and arguments in code. Tool calling by the model is still probabilistic; pending generations permit a later attempt if it omits publication.
-- Mail profile retains its existing local qwen3.8-flash-next model. Default profile owns the shared Discord transport; no bot token is copied into mail.
+- Mail profile retains its existing local inkling-2-mini model. Default profile owns the shared Discord transport; no bot token is copied into mail.
 
 ## Sites reader and historical migration
 
