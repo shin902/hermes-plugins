@@ -23,6 +23,10 @@ plugin carries a copy that only `_shared/sync.py` writes. Edit `_shared/<module>
     python3 _shared/sync.py
     python3 -m unittest test_shared_sync      # fails when a copy differs from its source
 
+Hermes-facing lookups (profile home, install root, executable) go through
+`_shared/hermes_runtime.py`, never a direct `hermes_constants` import or a bare `hermes`
+argv; `test_hermes_runtime_usage.py` enforces it.
+
 Checks:
 
     python3 -m unittest discover -s secbrief -p 'test_*.py' -v

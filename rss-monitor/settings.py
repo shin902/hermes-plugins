@@ -3,14 +3,15 @@
 import json
 from pathlib import Path
 
+from .hermes_runtime import profile_home
+
 # personal-context 内の RSS 保存先。変えるときはここだけを直す
 # （checkout 側の scripts/rss_to_raw.py の RAW_DIR と同じ値にする）。
 RAW_RSS_DIR = 'raw/rss'
 
 
 def home():
-    from hermes_constants import get_hermes_home
-    return get_hermes_home()
+    return profile_home()
 
 
 def config_dir():

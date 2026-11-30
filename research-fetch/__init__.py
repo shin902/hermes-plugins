@@ -1,14 +1,13 @@
 """Research CLI plugin registration."""
 
-from hermes_constants import get_hermes_home
-
 from . import arxiv_search, youtube_transcript
+from .hermes_runtime import profile_home
 
 
 def register(ctx):
     youtube_transcript.register(ctx)
     arxiv_search.register(ctx)
-    skills_dir = get_hermes_home() / 'skills'
+    skills_dir = profile_home() / 'skills'
     for name, relative_path in (
         ('youtube-transcript', 'media/youtube-transcript/SKILL.md'),
         ('arxiv-research', 'research/arxiv-research/SKILL.md'),

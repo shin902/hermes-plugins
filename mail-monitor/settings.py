@@ -3,10 +3,11 @@
 import json
 from pathlib import Path
 
+from .hermes_runtime import profile_home
+
 
 def home():
-    from hermes_constants import get_hermes_home
-    return Path(get_hermes_home())
+    return profile_home()
 
 
 def settings():

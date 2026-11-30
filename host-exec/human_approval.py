@@ -23,10 +23,11 @@ opted out of every dialog, so the gate steps aside instead of blocking.
 
 import json
 import os
-from pathlib import Path
 import threading
 import time
 import uuid
+
+from .hermes_runtime import profile_home
 
 _TRUE = {'1', 'true', 'yes', 'on'}
 # Contexts in which Hermes approves without asking a human. The hook blocks early
@@ -39,8 +40,7 @@ GRANT_TTL = 900  # seconds between the prompt, the human answer and the handler 
 
 def approval_mode() -> str:
     """approvals.mode from the active profile's config.yaml ('manual' if unset)."""
-    from hermes_constants import get_hermes_home
-    path = Path(get_hermes_home()) / 'config.yaml'
+    path = profile_home() / 'config.yaml'
     try:
         import yaml
         data = yaml.safe_load(path.read_text(encoding='utf-8')) or {}

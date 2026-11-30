@@ -16,20 +16,12 @@ from urllib.parse import quote, urlencode
 
 from .direct_http import direct_opener
 from .env_file import env_file_value
-
-
-def _root() -> Path:
-    """Hermes installation root; the environment fallback keeps standalone imports working."""
-    try:
-        from hermes_constants import get_default_hermes_root
-        return Path(get_default_hermes_root())
-    except ImportError:
-        return Path(os.environ.get('HERMES_HOME') or Path.home() / '.hermes')
+from .hermes_runtime import install_root
 
 
 def _profiles() -> dict[str, Path]:
     """Default home plus every named profile that carries its own config."""
-    root = _root()
+    root = install_root()
     homes = {'default': root}
     named = root / 'profiles'
     if named.is_dir():
@@ -54,7 +46,7 @@ def is_cloud_allowed(profile):
     """
     try:
         import yaml
-        groups = yaml.safe_load((_root() / 'plugin-config' / 'bot-acl' / 'groups.yaml')
+        groups = yaml.safe_load((install_root() / 'plugin-config' / 'bot-acl' / 'groups.yaml')
                                 .read_text(encoding='utf-8'))
         local = groups['local']
     except Exception:

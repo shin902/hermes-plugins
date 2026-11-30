@@ -3,29 +3,27 @@ import json
 import os
 from pathlib import Path
 import pwd
-import shutil
 import subprocess
+
+try:  # loaded as a plugin package
+    from .hermes_runtime import hermes_executable, install_root, profile_home
+except ImportError:  # run as a script, or imported by path in tests
+    from hermes_runtime import hermes_executable, install_root, profile_home
 
 
 def _home() -> Path:
     """Active profile home; resolved per call so no installation path is baked in."""
-    from hermes_constants import get_hermes_home
-    return Path(get_hermes_home())
+    return profile_home()
 
 
 def _root() -> Path:
     """Hermes installation root (the HERMES_HOME that holds default and named profiles)."""
-    from hermes_constants import get_default_hermes_root
-    return Path(get_default_hermes_root())
+    return install_root()
 
 
 def _binary() -> str:
-    """Locate the installed Hermes executable without pinning one install layout."""
-    for candidate in (Path.home() / '.hermes/hermes-agent/.hermes/bin/hermes',
-                      shutil.which('hermes'), '/usr/local/bin/hermes'):
-        if candidate and Path(candidate).is_file():
-            return str(candidate)
-    raise RuntimeError('hermes executable not found; install it or put it on PATH')
+    """Installed Hermes executable, resolved per call."""
+    return hermes_executable()
 
 
 def environment():

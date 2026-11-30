@@ -8,6 +8,7 @@ import signal
 import subprocess
 import time
 
+from .hermes_runtime import profile_home
 from .human_approval import HumanApprovalGate
 
 OUTPUT_LIMIT = 65536  # bytes per stream
@@ -31,8 +32,7 @@ SCHEMA = {
 
 def _profile_home() -> Path:
     """Resolve the active profile home at call time; no installation path is baked in."""
-    from hermes_constants import get_hermes_home
-    return Path(get_hermes_home())
+    return profile_home()
 
 
 def execute(args):

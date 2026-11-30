@@ -5,6 +5,8 @@ import logging
 import subprocess
 import threading
 
+from .hermes_runtime import profile_home
+
 LOGGER = logging.getLogger("tsc-cleanup")
 CLEANUP_LOCK = threading.Lock()
 
@@ -57,8 +59,8 @@ print(json.dumps({'terminated_container_pids': [pid for pid, descriptor in compi
 def _profile_label() -> str:
     """Docker label value for this bot's profile; no profile name is baked in."""
     try:
-        from hermes_constants import get_hermes_home, profile_name_for_home
-        return profile_name_for_home(get_hermes_home()) or "default"
+        from hermes_constants import profile_name_for_home
+        return profile_name_for_home(profile_home()) or "default"
     except ImportError:
         return "default"
 

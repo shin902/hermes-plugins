@@ -41,7 +41,7 @@ class ReviewTests(unittest.TestCase):
         calls = []
         out = reviewer.decide(self.case, transport=lambda body: calls.append(body) or self.response)
         self.assertEqual(out["decision"], "continue")
-        self.assertEqual(out["resume_command"], ["hermes", "--resume", self.case["session_id"]])
+        self.assertEqual(out["resume_command"], ["hermes", "--resume", self.case["session_id"]])  # hermes-runtime: display-only
         self.assertFalse(out["resume_executed"])
         self.assertEqual(calls[0]["model"], "jev-latest")
         self.assertEqual(calls[0]["questions"]["decision"]["type"], "choice")
@@ -118,9 +118,11 @@ class ReviewTests(unittest.TestCase):
             {"role": "system", "content": "exclude"}, {"role": "user", "content": "Build X"},
             {"role": "assistant", "content": "Incomplete"}]}
         def fake_cli(argv, **kwargs):
+            self.assertEqual(argv[0], "/resolved/hermes")
             self.assertEqual(argv[-1], self.case["session_id"])
             return type("Completed", (), {"stdout": json.dumps(exported)})()
-        case = reviewer.export_session(self.case["session_id"], runner=fake_cli)
+        with patch.object(reviewer, "hermes_executable", return_value="/resolved/hermes"):
+            case = reviewer.export_session(self.case["session_id"], runner=fake_cli)
         self.assertEqual(json.loads(case["transcript"]), [
             {"role": "user", "content": "Build X"}, {"role": "assistant", "content": "Incomplete"}])
         self.assertNotIn("system", case["transcript"])

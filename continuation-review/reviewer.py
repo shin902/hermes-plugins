@@ -9,9 +9,11 @@ from pathlib import Path
 
 try:  # loaded as a plugin package
     from . import env_file, jev_client
+    from .hermes_runtime import hermes_executable, profile_home
 except ImportError:  # run as a script, or imported by path in tests
     import env_file
     import jev_client
+    from hermes_runtime import hermes_executable, profile_home
 
 MODEL = jev_client.MODEL
 SESSION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
@@ -44,15 +46,14 @@ class ReviewError(ValueError):
 
 def _jev_key():
     """Read only the authorized TypeSafe key, without sourcing any .env file."""
-    home = Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes")
-    return os.environ.get("TYPESAFE_API_KEY") or env_file.env_file_value(home / ".env", "TYPESAFE_API_KEY")
+    return os.environ.get("TYPESAFE_API_KEY") or env_file.env_file_value(profile_home() / ".env", "TYPESAFE_API_KEY")
 
 
 def export_session(session_id, runner=subprocess.run):
     """Read one exact session via Hermes' public JSONL export CLI."""
     sid = _validate_session_id(session_id)
     try:
-        result = runner(["hermes", "sessions", "export", "-", "--format", "jsonl",
+        result = runner([hermes_executable(), "sessions", "export", "-", "--format", "jsonl",
                          "--session-id", sid], check=True, capture_output=True,
                         text=True, timeout=60)
         record = json.loads(result.stdout)
@@ -136,7 +137,9 @@ def decide(case, transport=None, live=False):
         "confidence": confidence,
         "probabilities": probs,
         "reason": reason,
-        "resume_command": ["hermes", "--resume", sid] if decision == "continue" else None,
+        # Shown to a human to paste into their own shell, so it stays the bare
+        # command their PATH resolves, not this host's absolute install path.
+        "resume_command": ["hermes", "--resume", sid] if decision == "continue" else None,  # hermes-runtime: display-only
         "resume_executed": False,
     }
 

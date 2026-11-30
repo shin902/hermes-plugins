@@ -94,6 +94,7 @@ def _load_sibling(name):
 
 monitor = _load_sibling('monitor_script.py')
 PLUGIN = monitor.PLUGIN
+hermes_runtime = _load_sibling('hermes_runtime.py')
 env_file = _load_sibling('env_file.py')
 jev_client = _load_sibling('jev_client.py')
 # Missing key, transport failure, malformed response, or a privacy refusal.
@@ -104,7 +105,7 @@ MODEL = jev_client.MODEL
 
 def _jev_key():
     """TYPESAFE_API_KEY from the environment, else parsed (never sourced) from <root>/.env."""
-    return os.environ.get('TYPESAFE_API_KEY') or env_file.env_file_value(PLUGIN._root() / '.env', 'TYPESAFE_API_KEY')
+    return os.environ.get('TYPESAFE_API_KEY') or env_file.env_file_value(hermes_runtime.install_root() / '.env', 'TYPESAFE_API_KEY')
 
 
 def human_title(title):

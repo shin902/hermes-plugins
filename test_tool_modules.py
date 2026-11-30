@@ -103,11 +103,9 @@ def load_package(directory, module_name):
 def register_package(directory, module_name, home):
     module = load_package(directory, module_name)
     context = Registration()
-    if module_name.endswith('research_fetch_plugin'):
-        patch_target = patch.object(module, 'get_hermes_home', return_value=home)
-    else:
-        patch_target = patch.dict(os.environ, {'HERMES_HOME': str(home)})
-    with patch_target:
+    # Every plugin resolves its home through hermes_constants, which reads HERMES_HOME
+    # at call time, so one environment patch covers both the HEAD and current trees.
+    with patch.dict(os.environ, {'HERMES_HOME': str(home)}):
         module.register(context)
     return module, context.surface()
 

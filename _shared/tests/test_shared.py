@@ -2,16 +2,20 @@
 by session-title-status/test_jev.py."""
 
 import json
+import os
 from pathlib import Path
 import stat
 import sys
 import tempfile
+import types
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import atomic_json
 import direct_http
 import env_file
+import hermes_runtime
 import jev_client
 
 
@@ -87,6 +91,51 @@ class JevClientTests(unittest.TestCase):
     def test_request_that_cannot_be_encoded_never_reaches_the_network(self):
         with self.assertRaises(ValueError):
             jev_client.post({'x': float('nan')}, 'key')
+
+
+class HermesRuntimeTests(unittest.TestCase):
+    def test_constants_are_the_authority(self):
+        stub = types.SimpleNamespace(
+            get_hermes_home=lambda: Path('/profile/home'),
+            get_default_hermes_root=lambda: Path('/install/root'))
+        with patch.dict(sys.modules, {'hermes_constants': stub}):
+            self.assertEqual(hermes_runtime.profile_home(), Path('/profile/home'))
+            self.assertEqual(hermes_runtime.install_root(), Path('/install/root'))
+
+    def test_environment_fallback_only_when_constants_are_absent(self):
+        # A missing hermes_constants is a standalone script; anything else propagates.
+        missing = ModuleNotFoundError("No module named 'hermes_constants'", name='hermes_constants')
+        with patch('builtins.__import__', side_effect=missing):
+            with patch.dict(os.environ, {'HERMES_HOME': '/from/env'}):
+                self.assertEqual(hermes_runtime.profile_home(), Path('/from/env'))
+                self.assertEqual(hermes_runtime.install_root(), Path('/from/env'))
+            with patch.dict(os.environ, {}, clear=True), \
+                    patch.object(Path, 'home', return_value=Path('/user')):
+                self.assertEqual(hermes_runtime.profile_home(), Path('/user/.hermes'))
+
+    def test_a_broken_constants_module_is_not_hidden(self):
+        # hermes_constants exists but its own import fails: that is Hermes, not a script.
+        broken = ModuleNotFoundError("No module named 'yaml'", name='yaml')
+        with patch('builtins.__import__', side_effect=broken):
+            with self.assertRaises(ModuleNotFoundError):
+                hermes_runtime.profile_home()
+
+    def test_executable_prefers_the_known_install_over_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            install = Path(directory) / '.hermes/hermes-agent/.hermes/bin/hermes'
+            install.parent.mkdir(parents=True)
+            install.write_text('', encoding='utf-8')
+            with patch.object(Path, 'home', return_value=Path(directory)), \
+                    patch.object(hermes_runtime.shutil, 'which', return_value='/path/hermes'):
+                self.assertEqual(hermes_runtime.hermes_executable(), str(install))
+
+    def test_missing_executable_raises(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(Path, 'home', return_value=Path(directory)), \
+                patch.object(hermes_runtime.shutil, 'which', return_value=None), \
+                patch.object(hermes_runtime.Path, 'is_file', return_value=False):
+            with self.assertRaises(RuntimeError):
+                hermes_runtime.hermes_executable()
 
 
 if __name__ == '__main__':

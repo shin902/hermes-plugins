@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from urllib.parse import quote
 
 from .atomic_json import write_json
+from .hermes_runtime import hermes_executable
 
 EMPTY = 'NO_PENDING_MAIL'
 
@@ -113,7 +114,7 @@ def prepare(home):
 def send(home,target,text):
     # Shared transport is owned by default; never copy its bot token into mail profile.
     env = dict(os.environ, HERMES_HOME=str(home.parent.parent))
-    r = subprocess.run(['hermes','-p','default','send','--to',target,'--json','--file','-'],input=text,text=True,capture_output=True,env=env,timeout=90)
+    r = subprocess.run([hermes_executable(),'-p','default','send','--to',target,'--json','--file','-'],input=text,text=True,capture_output=True,env=env,timeout=90)
     data = json.loads(r.stdout)
     if r.returncode: raise RuntimeError('Discord delivery failed or unknown')
     return data
