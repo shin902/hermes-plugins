@@ -35,6 +35,16 @@ def _root():
     return core.projects_root(configured)
 
 
+def _gdir(root):
+    configured = None
+    if _CTX is not None:
+        try:
+            configured = _CTX.get_config("global_dir")
+        except Exception:
+            log.exception("principles: get_config failed")
+    return core.global_dir(root, configured)
+
+
 def section(session_info) -> str:
     try:
         if session_info.get("platform") == "cron":
@@ -44,7 +54,8 @@ def section(session_info) -> str:
                     _SKIP_SESSIONS.add(str(session_info[key]))
         root = _root()
         cwd = session_info.get("cwd") or None
-        text, dirs = core.render(cwd, root)
+        gdir = _gdir(root)
+        text, dirs = core.render(cwd, root, gdir=gdir)
     except Exception:  # never break prompt construction
         log.exception("principles: render failed")
         return ""
@@ -52,7 +63,7 @@ def section(session_info) -> str:
         log.warning("principles: plugins.entries.principles.settings.projects_root is not set")
         return ""
     try:
-        core.record_injection(dirs, core.usage_path(root), {
+        core.record_injection(dirs, core.usage_path(root, gdir), {
             "cwd": cwd or "", "profile": session_info.get("profile_name", ""),
             "platform": session_info.get("platform", ""), "chars": len(text), "pid": os.getpid(),
             "session_id": str(session_info.get("session_id", "")),
@@ -70,7 +81,8 @@ def on_tool(tool_name: str = "", args=None, result: str = "", task_id: str = "",
         if ids & _SKIP_SESSIONS or os.getpid() in _CRON_PIDS:
             return  # the weekly review reads every file; it must not inflate usage
         paths = core.extract_paths(args)
-        store = core.usage_path(_root()) if paths else None
+        root = _root() if paths else None
+        store = core.usage_path(root, _gdir(root)) if paths else None
         if store:
             core.record_reads(paths, store, {"pid": os.getpid(), "ids": sorted(ids), "kw": sorted(_kw)})
     except Exception:

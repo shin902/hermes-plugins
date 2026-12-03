@@ -5,7 +5,9 @@ Injects a thin principle index into every new Hermes session and keeps usage dat
 The canonical store is a Project Memory root (`projects_root` in
 `<hermes root>/plugin-config/principles/config.json`, or `HERMES_PRINCIPLES_PROJECTS`):
 
-- **Global**: `<projects_root>/principles/PRINCIPLES.md`
+- **Global**: `<global_dir>/PRINCIPLES.md`. `global_dir` is the setting of that name (or
+  `HERMES_PRINCIPLES_GLOBAL`); unset, it is `<projects_root>/principles` when that holds an index, else
+  `<projects_root>/../principles` (global principles are not a Project, so they may sit beside the root).
 - **Project**: `<projects_root>/<name>/principles/PRINCIPLES.md`, where `<name>` is picked from the session cwd:
   the longest `- Repository: <abs path>` line in `<name>/memory/project.md` containing it, else a cwd inside
   `<projects_root>/<name>`, else a cwd folder named `<name>`.

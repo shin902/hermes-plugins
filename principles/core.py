@@ -1,9 +1,12 @@
 """Pure helpers for the principles plugin (no Hermes imports, unit-testable).
 
-Canonical store is a Project Memory root (``projects_root``), outside any git repository:
+Canonical store is a Project Memory root (``projects_root``), outside any git repository.
+The global principles live in ``global_dir`` (setting ``global_dir`` / env
+``HERMES_PRINCIPLES_GLOBAL``); unset, it is ``<projects_root>/principles`` when that has an
+index, else ``<projects_root>/../principles`` (global principles are not a Project):
 
-    <projects_root>/principles/PRINCIPLES.md         global link index (injected)
-    <projects_root>/principles/**/*.md               global bodies / category indexes
+    <global_dir>/PRINCIPLES.md                       global link index (injected)
+    <global_dir>/**/*.md                             global bodies / category indexes
     <projects_root>/<project>/principles/PRINCIPLES.md   project link index (injected)
     <projects_root>/<project>/principles/**/*.md         project bodies
 
@@ -67,13 +70,27 @@ def projects_root(configured: str | None = None) -> Path | None:
     return Path(value) if value else None
 
 
-def usage_path(root: Path | None = None) -> Path | None:
+def global_dir(root: Path | None, configured: str | None = None) -> Path | None:
+    """Directory of the global (all-project) principles."""
+    value = configured or os.environ.get("HERMES_PRINCIPLES_GLOBAL")
+    if value:
+        return Path(value)
+    if not root:
+        return None
+    legacy = root / DIR_NAME
+    if (legacy / INDEX_NAME).is_file():
+        return legacy
+    return root.parent / DIR_NAME
+
+
+def usage_path(root: Path | None = None, gdir: Path | None = None) -> Path | None:
     """Usage store beside the global index, so no Hermes-home lookup is needed."""
     env = os.environ.get("HERMES_PRINCIPLES_USAGE")
     if env:
         return Path(env)
     root = root or projects_root()
-    return root / DIR_NAME / ".usage.json" if root else None
+    gdir = gdir or global_dir(root)
+    return gdir / ".usage.json" if gdir else None
 
 
 def _within(child: Path, parent: Path) -> bool:
@@ -139,10 +156,10 @@ def render_part(label: str, pdir: Path, reader: str = "read_file") -> str:
                 PART_MAX, index)
 
 
-def scopes(cwd: str | None, root: Path | None) -> list[tuple[str, Path]]:
+def scopes(cwd: str | None, root: Path | None, gdir: Path | None = None) -> list[tuple[str, Path]]:
     if not root:
         return []
-    out = [("共通", root / DIR_NAME)]
+    out = [("共通", gdir or global_dir(root))]
     proj = project_dir(cwd, root)
     if proj:
         out.append((f"プロジェクト {proj.name}", proj / DIR_NAME))
@@ -150,9 +167,9 @@ def scopes(cwd: str | None, root: Path | None) -> list[tuple[str, Path]]:
 
 
 def render(cwd: str | None, root: Path | None, header: str = HEADER,
-           reader: str = "read_file") -> tuple[str, list[Path]]:
+           reader: str = "read_file", gdir: Path | None = None) -> tuple[str, list[Path]]:
     parts, dirs = [header], []
-    for label, pdir in scopes(cwd, root):
+    for label, pdir in scopes(cwd, root, gdir):
         part = render_part(label, pdir, reader)
         if part:
             parts.append(part)
@@ -162,8 +179,8 @@ def render(cwd: str | None, root: Path | None, header: str = HEADER,
     return "\n\n".join(parts)[:SECTION_MAX], dirs
 
 
-def all_scope_dirs(root: Path) -> list[Path]:
-    dirs = [root / DIR_NAME] + sorted(d / DIR_NAME for d in root.iterdir() if d.is_dir() and d.name != DIR_NAME)
+def all_scope_dirs(root: Path, gdir: Path | None = None) -> list[Path]:
+    dirs = [gdir or global_dir(root)] + sorted(d / DIR_NAME for d in root.iterdir() if d.is_dir() and d.name != DIR_NAME)
     return [d for d in dirs if (d / INDEX_NAME).is_file()]
 
 

@@ -149,7 +149,26 @@ class RenderTest(Env):
         plugin.register(ctx)
         self.addCleanup(setattr, plugin, "_CTX", None)
         self.assertIn("### 共通", plugin.section({"cwd": ""}))
-        self.assertEqual(ctx.asked, ["projects_root"])
+        self.assertEqual(ctx.asked, ["projects_root", "global_dir"])
+
+    def test_global_outside_projects_root(self):
+        moved = self.root.parent / "principles"
+        self.g.rename(moved)
+        text, dirs = core.render(None, self.root)
+        self.assertEqual(dirs, [moved])
+        self.assertIn(f"リンクは {moved}/ からの相対パス", text)
+        self.assertEqual(core.all_scope_dirs(self.root)[0], moved)
+        # the global dir is never mistaken for a project
+        self.assertIsNone(core.project_dir(str(moved), self.root))
+
+    def test_global_dir_setting(self):
+        other = self.tmp / "elsewhere"
+        other.mkdir()
+        (other / "PRINCIPLES.md").write_text("- [x](x.md): y", encoding="utf-8")
+        ctx = Recorder({"projects_root": str(self.root), "global_dir": str(other)})
+        plugin.register(ctx)
+        self.addCleanup(setattr, plugin, "_CTX", None)
+        self.assertIn(f"### 共通（{other}/PRINCIPLES.md）", plugin.section({"cwd": ""}))
 
     def test_usage_store_lives_beside_global_index(self):
         os.environ.pop("HERMES_PRINCIPLES_USAGE")

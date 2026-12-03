@@ -14,7 +14,7 @@ description: "Use when adding or pruning principles. Keep the index thin."
 | 層 | 答える問い | 書き方 |
 |---|---|---|
 | SOUL.md（Hermes） | どう話すか | 口調と返答の形 |
-| プリンシプル（`projects/principles/`、`projects/<name>/principles/`） | 次に迷ったとき、どちらを選ぶか | 日付の無い一般的な基準 |
+| プリンシプル（共通は `personal-context/principles/`、固有は `projects/<name>/principles/`） | 次に迷ったとき、どちらを選ぶか | 日付の無い一般的な基準 |
 | Project Memory の decisions | いつ、何を決めたか | 日付・理由・再検討の条件付きの記録 |
 | Project Memory の knowledge・state | 今どうなっているか | 事実と現在地 |
 | スキル | どうやるか | 手順 |
@@ -27,11 +27,11 @@ description: "Use when adding or pruning principles. Keep the index thin."
 
 ## 置き場所
 
-正本は personal-context の Project Memory ルート（`<projects>` = `personal-context/projects`、パスは `<Hermes ルート>/plugin-config/principles/config.json` の `projects_root`）に置く。git 管理しないので、commit は不要。
+正本は personal-context に置く。共通の原則は Project ではないので `<pc>/principles/`、プロジェクト固有の原則は Project Memory ルート（`<projects>` = `<pc>/projects`、設定 `projects_root`）の下に置く（`<pc>` = `/home/shi/Documents/obsidian-2/personal-context`）。git 管理しないので、commit は不要。
 
 | 範囲 | 置き場所 |
 |---|---|
-| 共通 | `<projects>/principles/PRINCIPLES.md` と、同じフォルダの本文 |
+| 共通 | `<pc>/principles/PRINCIPLES.md` と、同じフォルダの本文 |
 | プロジェクト | `<projects>/<name>/principles/PRINCIPLES.md` と、同じフォルダの本文 |
 
 - 作業ディレクトリへのリンク（シンボリックリンク）は張らない。プラグインが正本を直接読む。
