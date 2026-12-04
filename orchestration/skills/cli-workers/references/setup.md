@@ -1,4 +1,4 @@
-# Setup (Claude Code, dsh)
+# Setup (Claude Code, dsh, agy)
 
 ## Claude Code
 
@@ -27,6 +27,19 @@
   `PONG` + exit 0 = working.
 - Harmless: `--dump-config` warnings about disabling `tool-ralph` /
   `tool-subagent-list-agents`; `pnpm peers check` complaints.
+
+## agy (Antigravity CLI)
+
+1. Install: the official installer writes to `~/.local/bin` and runs
+   `agy install` (edits shell profiles); in a sandbox, fetch the platform
+   manifest it uses, check the sha512, and place the binary yourself.
+2. Log in by URL: run `agy` (or `agy -p …`) in a terminal with no saved
+   session. It prints an `accounts.google.com` URL and waits 60 s for the code
+   at `paste the authorization code here`. The user approves it in a browser
+   and pastes the code. Without D-Bus the token goes to a file under `$HOME`;
+   set `HOME` to keep this login separate.
+3. Verify: `agy -p "Reply with exactly: PONG" --output-format json` →
+   `"status":"SUCCESS"`. `authentication required` means no login yet.
 
 ## Credentials
 

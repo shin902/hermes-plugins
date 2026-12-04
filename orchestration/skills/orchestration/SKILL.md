@@ -13,7 +13,7 @@ metadata:
 
 # Orchestration
 
-The workflow for handing work to subagents and CLI agents. This skill is authoritative for the workflow (splitting, specs, monitoring policy, review, commits, cleanup). Concrete commands for driving CLI workers (Claude Code, dsh via `cliw`) live in `orchestration:cli-workers`; where the two disagree, this skill wins.
+The workflow for handing work to subagents and CLI agents. This skill is authoritative for the workflow (splitting, specs, monitoring policy, review, commits, cleanup). Concrete commands for driving CLI workers (Claude Code, dsh, agy via `cliw`) live in `orchestration:cli-workers`; where the two disagree, this skill wins.
 
 ## Choosing
 

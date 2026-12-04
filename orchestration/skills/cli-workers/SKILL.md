@@ -1,18 +1,18 @@
 ---
 name: cli-workers
-description: "Use when handing a task to Claude Code or dsh via cliw."
+description: "Use when handing a task to Claude Code, dsh or agy via cliw."
 version: 1.0.0
 author: Shin (shin902), Hermes Agent
 license: MIT
 metadata:
   hermes:
-    tags: [cli-agent, claude-code, dsh, delegation]
+    tags: [cli-agent, claude-code, dsh, agy, delegation]
     related_skills: [orchestration:orchestration]
 ---
 
-# CLI workers (Claude Code, dsh) via cliw
+# CLI workers (Claude Code, dsh, agy) via cliw
 
-The commands for handing a task to Claude Code or dsh. The workflow (splitting,
+The commands for handing a task to Claude Code, dsh or agy (Antigravity CLI). The workflow (splitting,
 TASK.md, monitoring policy, review, commits, cleanup) is
 `orchestration:orchestration`; where the two disagree, that skill wins.
 Install locations are environment-specific and live in a local skill.
@@ -29,6 +29,9 @@ Install locations are environment-specific and live in a local skill.
   is `acceptEdits`).
 - **UI implementation goes to Claude Code on Sonnet**: `cliw run --agent claude
   --model sonnet …`. Do not hand UI work to dsh or to another model.
+- **agy runs only as `cliw --agent agy`** (unmodified `agy -p` per turn). Never
+  wire agy into Hermes as a model provider, reuse its OAuth token elsewhere, or
+  override its system prompt: Antigravity terms §6 forbid those.
 - **Every delegation prompt must forbid subagents**: include a line such as
   "Do not use subagents (the Task/Agent tool or delegate_task); do all the work
   yourself in this session." in the `cliw run` instruction and in any `cliw
@@ -37,7 +40,7 @@ Install locations are environment-specific and live in a local skill.
 ## Steps
 
 1. Start: `terminal(background=true, notify=true)` with
-   `cliw run --agent claude|dsh --cwd DIR --id ID [--permission-mode MODE] "instruction"`.
+   `cliw run --agent claude|dsh|agy --cwd DIR --id ID [--permission-mode MODE] "instruction"`.
    Never `&`.
    The runner's last stdout line (`cliw ID: exit=… reason=… turns=…`) is the
    completion notice.
@@ -49,7 +52,7 @@ Install locations are environment-specific and live in a local skill.
 3. Read: `cliw log ID --tail 40`; `cliw screen ID` for Claude dialogs and to
    confirm a sent line is actually running.
 4. More work: `cliw send ID "…"`. Redirect: `cliw steer ID "…"` (Claude queues it
-   for the next turn; dsh SIGINTs the turn and re-runs on the same session).
+   for the next turn; dsh and agy SIGINT the turn and re-run on the same session).
    Abort the turn only: `cliw interrupt ID`, then wait for `turn=interrupted`
    (Claude takes up to 4 s) before `send`.
 5. Approval: `cliw status ID` shows awaiting → check `cliw screen` →
@@ -60,9 +63,13 @@ Install locations are environment-specific and live in a local skill.
 ## Pitfalls
 
 - dsh ignores `--model`; the model is the profile's `agent-default-model`.
+- agy `--permission-mode`: `accept-edits`/`auto`/`plan` pass through as `--mode`;
+  `yolo` (or `bypassPermissions`) maps to `--dangerously-skip-permissions`. Without
+  it, headless agy soft-denies anything needing approval and still exits 0, so
+  check `cliw log` for skipped tools. `--model` takes names from `agy models`.
 - Workers sharing one `CLAUDE_CONFIG_DIR`: keep to 1–2 concurrent Claude
   workers (concurrent `.claude.json` writes untested).
 
 ## References
 
-- `references/setup.md` — Claude login, dsh upgrade and smoke test, credentials.
+- `references/setup.md` — Claude/agy login, dsh upgrade and smoke test, credentials.
