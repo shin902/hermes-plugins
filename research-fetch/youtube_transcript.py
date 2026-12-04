@@ -11,7 +11,7 @@ PROPERTIES = {
 }
 SCHEMA = {
     'name': 'youtube_transcript',
-    'description': 'Fetch YouTube subtitles as timestamped Markdown via sandboxed research CLI. Default: original track. No result persistence.',
+    'description': 'Fetch YouTube subtitles as timestamped Markdown via the research CLI. Default: original track. No result persistence.',
     'parameters': {'type': 'object', 'properties': PROPERTIES, 'required': ['url'], 'additionalProperties': False},
 }
 

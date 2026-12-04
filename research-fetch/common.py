@@ -1,8 +1,9 @@
 """Shared research CLI execution."""
 
 import json
+import os
 
-CLI = '/workspace/research-cli/research_cli.py'
+CLI = os.environ.get('RESEARCH_CLI_PATH') or os.path.expanduser('~/.local/share/research-cli/research_cli.py')
 TIMEOUT = 90
 
 
