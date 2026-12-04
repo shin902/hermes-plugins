@@ -65,9 +65,11 @@ Install locations are environment-specific and live in a local skill.
 
 - dsh ignores `--model`; the model is the profile's `agent-default-model`.
 - agy `--permission-mode`: `accept-edits`/`auto`/`plan` pass through as `--mode`;
-  `yolo` (or `bypassPermissions`) maps to `--dangerously-skip-permissions`. Without
-  it, headless agy soft-denies anything needing approval and still exits 0, so
-  check `cliw log` for skipped tools. `--model` takes names from `agy models`.
+  `yolo` (or `bypassPermissions`) maps to `--dangerously-skip-permissions`. Do not
+  treat the default as safe: in the Docker sandbox agy 1.5.24 ran `rm` and `curl`
+  without approval (its terminal sandbox cannot start there, so it retries outside
+  it). stderr notices show in `cliw log` as `!! stderr:`. `--model` takes names
+  from `agy models`.
 - Workers sharing one `CLAUDE_CONFIG_DIR`: keep to 1–2 concurrent Claude
   workers (concurrent `.claude.json` writes untested).
 
