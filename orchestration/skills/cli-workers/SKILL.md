@@ -29,9 +29,10 @@ Install locations are environment-specific and live in a local skill.
   is `acceptEdits`).
 - **UI implementation goes to Claude Code on Sonnet**: `cliw run --agent claude
   --model sonnet …`. Do not hand UI work to dsh or to another model.
-- **agy runs only as `cliw --agent agy`** (unmodified `agy -p` per turn). Never
-  wire agy into Hermes as a model provider, reuse its OAuth token elsewhere, or
-  override its system prompt: Antigravity terms §6 forbid those.
+- **agy runs only as its stock harness via `cliw --agent agy`** (unmodified
+  `agy -p` per turn, agy's own tools). No shims, hooks, injected rules or system
+  prompts, and never wire agy into Hermes as a model provider or reuse its OAuth
+  token: the user forbids it (ban risk; Antigravity terms §6).
 - **Every delegation prompt must forbid subagents**: include a line such as
   "Do not use subagents (the Task/Agent tool or delegate_task); do all the work
   yourself in this session." in the `cliw run` instruction and in any `cliw
