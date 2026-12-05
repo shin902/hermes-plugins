@@ -1,0 +1,6 @@
+name: zh-sanitize
+version: 0.2.0
+description: Keep Qwen replies free of Chinese (Japanese-only instruction plus deterministic rewrite).
+provides_hooks:
+  - pre_llm_call
+  - transform_llm_output
