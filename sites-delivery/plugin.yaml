@@ -1,0 +1,5 @@
+name: sites-delivery
+version: 0.1.0
+description: "Send messages to Home Activity."
+author: "shin902"
+kind: standalone
