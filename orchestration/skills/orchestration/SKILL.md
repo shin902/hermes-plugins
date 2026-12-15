@@ -34,6 +34,7 @@ After a Neon report, the main agent reviews it for gaps (paths it did not trace,
 
 - The main agent does not implement. It reviews and orchestrates only. App code (including tests, conflict resolution and fixes from review findings) all goes to the worker; the main agent writes only the spec, monitoring scripts and the final report.
 - One task = one workspace = one worker. Split by independent concern; a single cross-cutting change stays one task.
+- Run independent tasks in parallel without asking, each in its own git worktree and branch, and merge every branch back at the end (the user's standing request). Pending tasks that do not depend on the running ones start now, not after.
 - Give each task its editable files. If a shared file is unavoidable, also fix the owning functions and areas by name.
 - Small phases: review each one before sending the next. Write "stop after this phase and report" in the spec.
 - Unrelated tasks and tasks that do not depend on earlier context go to a new session. Reuse a session only for follow-ups to the same task.
