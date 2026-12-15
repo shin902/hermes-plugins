@@ -20,7 +20,15 @@ The workflow for handing work to subagents and CLI agents. This skill is authori
 Work that is too heavy for the main model goes to a subagent or a CLI agent.
 
 - **Subagent**: content that depends on the Hermes harness (researching Hermes session history, host-exec, etc.). host-exec is usable only by the main agent and subagents.
-- **CLI agent**: coding tasks.
+- **CLI agent**: coding tasks. Pick the worker by what the task is (all routing criteria live here):
+
+| Task | Worker | How to brief |
+|---|---|---|
+| UI implementation | Claude Code on Sonnet (`--agent claude --model sonnet`). Never dsh or another model. | Normal spec (`references/task-spec.md`). |
+| Kernel optimization and general performance/optimization work (GPU kernels, quantized GEMM, MoE, memory-bandwidth analysis, profiling a slow path) | agy, Gemini 4 Neon (`--agent agy --model gemini-4-neon-<effort>`). It is better at this than the main model. | Give only the goal, environment, measured facts, constraints and the deliverable's shape. No checklist, no order of investigation, no suspected spots: the main model's guesses narrow its search. The root-cause rule below does not apply; Neon finds the cause. |
+| Other coding | dsh or Claude Code. | Normal spec. |
+
+After a Neon report, the main agent reviews it for gaps (paths it did not trace, claims with no `path:line`, untested assumptions, cheap config-only options it skipped) and sends follow-ups for them in the same session.
 
 ## Rules
 
@@ -30,7 +38,7 @@ Work that is too heavy for the main model goes to a subagent or a CLI agent.
 - Small phases: review each one before sending the next. Write "stop after this phase and report" in the spec.
 - Unrelated tasks and tasks that do not depend on earlier context go to a new session. Reuse a session only for follow-ups to the same task.
 - Decide low-stakes details yourself, write them into the spec, and list them in the status message.
-- For bugs, the main agent does the root-cause investigation (read-only) and writes `path:line` and the mechanism into the spec.
+- For bugs, the main agent does the root-cause investigation (read-only) and writes `path:line` and the mechanism into the spec. Exception: performance and kernel work routed to Neon (see Choosing).
 - Review checks only whether requirements are met, plus obvious P1 bugs and vulnerabilities. The results of actually running it are the source of truth.
 - Commit and push each round that passes review, without asking. Stage only the reviewed paths (`git add -A` is forbidden).
 - Clean up every time, without being told.

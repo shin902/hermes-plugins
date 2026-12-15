@@ -27,8 +27,8 @@ Install locations are environment-specific and live in a local skill.
   are fine. Tell subagents this explicitly.
 - Start Claude with `--permission-mode bypassPermissions` (cliw's own default
   is `acceptEdits`).
-- **UI implementation goes to Claude Code on Sonnet**: `cliw run --agent claude
-  --model sonnet …`. Do not hand UI work to dsh or to another model.
+- Which worker and model gets which task (UI, kernel optimization, …) is decided
+  only in `orchestration:orchestration` → Choosing.
 - **agy runs only as its stock harness via `cliw --agent agy`** (unmodified
   `agy -p` per turn, agy's own tools). No shims, hooks, injected rules or system
   prompts, and never wire agy into Hermes as a model provider or reuse its OAuth
@@ -79,4 +79,3 @@ Install locations are environment-specific and live in a local skill.
 ## References
 
 - `references/setup.md` — Claude/agy login, dsh upgrade and smoke test, credentials.
-- `references/agy-neon.md` — agy の Gemini 4 Neon の特性と頼み方（カーネル最適化・性能解析は細かく指示しない）。
