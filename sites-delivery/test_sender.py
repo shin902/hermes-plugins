@@ -67,7 +67,8 @@ class SenderTests(unittest.TestCase):
 
     def test_cron_success(self):
         self.ctx.execution = SimpleNamespace(job_id='42', job_name='task', profile='default', started_at='2026-01-01T00:00:00Z')
-        result = self.send('Cronjob Response: task\n(job_id: 42)\n-------------\n\nhello')
+        result = self.send('Cronjob Response: task\n(job_id: 42)\n-------------\n\nhello\n\n'
+                           'To stop or manage this job, send me a new message (e.g. "stop reminder task").')
         self.assertEqual(result['message_id'], 'fake-id')
         item = dict(ServerHandler.items[0])
         run_at = datetime.datetime.fromisoformat(item.pop('run_at'))

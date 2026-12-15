@@ -10,11 +10,15 @@ from .transport import DEFAULT_URL, post
 
 
 CRON_WRAPPER = re.compile(r"\ACronjob Response: [\s\S]*?\n\(job_id: [^\n]*\)\n-------------\n\n")
+CRON_FOOTER = re.compile(r"\n\nTo stop or manage this job, send me a new message \(e\.g\. \"stop reminder [^\n]*\"\)\.\Z")
 
 
 def unwrap(text):
-    """Drop the header cron puts before every delivered body; Activity shows the job name itself."""
-    return CRON_WRAPPER.sub("", text, count=1)
+    """Drop the header and footer cron wraps around a delivered body (cron.wrap_response);
+    Activity shows the job name itself and has its own controls."""
+    if not CRON_WRAPPER.match(text):
+        return text
+    return CRON_FOOTER.sub("", CRON_WRAPPER.sub("", text, count=1), count=1)
 
 
 def is_failure_notice(text):
