@@ -1,9 +1,10 @@
 """Mirror Hermes cron notifications to the Home PWA over Web Push.
 
-Hooks are the only public seam that observes a cron run without rewriting job
-records: ``post_llm_call`` carries the agent's reply, ``on_session_end`` carries
-the outcome. ``ctx.current_cron_execution()`` tells both apart from interactive
-chat, so this plugin never notifies about conversations.
+``post_llm_call`` carries the agent's reply, and ``ctx.current_cron_execution()``
+tells a cron run apart from interactive chat, so this plugin never notifies
+about conversations. Failures are not sent here: the sites repo's
+``homepage/cron_failure_push.py`` reads every job's ``last_status`` (including
+failures before the agent starts) and pushes them from one place.
 
 Delivery reuses the site's ``homepage/push_store.py``: one subscription table
 and one Node sender for both the site server and every profile's cron runs.
@@ -115,13 +116,4 @@ def register(ctx):
         if _claim(run, 'reply'):
             _send(run, text, 'reply')
 
-    def on_session_end(*, failed=False, interrupted=False, turn_exit_reason=None, **_kwargs):
-        run = _current_run(ctx)
-        if run is None or not (failed or interrupted):
-            return
-        if _claim(run, 'failure'):
-            reason = str(turn_exit_reason or ('interrupted' if interrupted else 'failed'))
-            _send(run, f'失敗しました: {reason}'[:MAX_BODY], 'failure')
-
     ctx.register_hook('post_llm_call', on_post_llm_call)
-    ctx.register_hook('on_session_end', on_session_end)

@@ -52,7 +52,7 @@ def main():
 
     ctx = Ctx(Run())
     module.register(ctx)
-    assert set(ctx.hooks) == {'post_llm_call', 'on_session_end'}, ctx.hooks
+    assert set(ctx.hooks) == {'post_llm_call'}, ctx.hooks
 
     reply = ctx.hooks['post_llm_call']
     reply(assistant_response='## 見出し\n**結果**: 3件 更新', model='m', platform='cron')
@@ -72,26 +72,20 @@ def main():
     reply(assistant_response='   ')
     assert len(store.sent) == 1, store.sent
 
-    # Failures notify once, and reuse the same tag so the device replaces the reply.
-    end = ctx.hooks['on_session_end']
-    end(failed=True, interrupted=False, turn_exit_reason='tool_error')
-    end(failed=True, interrupted=False, turn_exit_reason='tool_error')
-    assert len(store.sent) == 2, store.sent
-    assert store.sent[1][1] == '失敗しました: tool_error', store.sent[1]
-    assert store.sent[1][3] == store.sent[0][3]
+    # Failures are no longer pushed from here (cron_failure_push.py owns them).
+    assert 'on_session_end' not in ctx.hooks
 
     # Interactive chat (no cron identity) never pushes.
     quiet = Ctx(None)
     module.register(quiet)
     quiet.hooks['post_llm_call'](assistant_response='普通の会話')
-    quiet.hooks['on_session_end'](failed=True)
-    assert len(store.sent) == 2, store.sent
+    assert len(store.sent) == 1, store.sent
 
     # Long replies are truncated for a lock screen, newlines collapsed.
     module._CLAIMS.clear()
     module.register(ctx)
     ctx.hooks['post_llm_call'](assistant_response='あ' * 900)
-    assert len(store.sent[2][1]) == module.MAX_BODY, len(store.sent[2][1])
+    assert len(store.sent[1][1]) == module.MAX_BODY, len(store.sent[1][1])
 
     print('webpush plugin: all checks passed')
 

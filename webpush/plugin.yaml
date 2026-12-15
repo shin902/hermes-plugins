@@ -5,4 +5,3 @@ author: "shin902"
 kind: standalone
 provides_hooks:
   - post_llm_call
-  - on_session_end
