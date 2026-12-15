@@ -79,3 +79,4 @@ Install locations are environment-specific and live in a local skill.
 ## References
 
 - `references/setup.md` — Claude/agy login, dsh upgrade and smoke test, credentials.
+- `references/agy-neon.md` — agy の Gemini 4 Neon の特性と頼み方（カーネル最適化・性能解析は細かく指示しない）。
