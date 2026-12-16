@@ -1,7 +1,7 @@
 ---
 name: orchestration
-description: "Use when handing work to subagents or CLI agents."
-version: 0.4.0
+description: "Use when delegating work. Dev goes to CLI workers only."
+version: 0.5.0
 author: Shin (shin902), Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -13,20 +13,22 @@ metadata:
 
 # Orchestration
 
-The workflow for handing work to subagents and CLI agents. This skill is authoritative for the workflow (splitting, specs, monitoring policy, review, commits, cleanup). Concrete commands for driving CLI workers (Claude Code, dsh, agy via `cliw`) live in `orchestration:cli-workers`; where the two disagree, this skill wins.
+The workflow for handing work to CLI agents (and, outside development, to subagents). This skill is authoritative for the workflow (splitting, specs, monitoring policy, review, commits, cleanup). Concrete commands for driving CLI workers (Claude Code, dsh, agy via `cliw`) live in `orchestration:cli-workers`; where the two disagree, this skill wins.
 
 ## Choosing
 
-Work that is too heavy for the main model goes to a subagent or a CLI agent.
+Work that is too heavy for the main model goes to a CLI agent or, outside development, a subagent.
 
-- **Subagent**: content that depends on the Hermes harness (researching Hermes session history, host-exec, etc.). host-exec is usable only by the main agent and subagents.
-- **CLI agent**: coding tasks. Pick the worker by what the task is (all routing criteria live here):
+- **Development never uses subagents** (`delegate_task`, any route, including `sonnet` and `worker`). This covers implementation, tests, debugging, investigation for a fix, code review, second-opinion review, plan review and conflict resolution. Reason: a Hermes subagent carries the Hermes harness (hindsight recall, memory, plugin context, the skills index), which adds nothing to coding and dilutes the context; a stock coding harness (pure harness) does the job better. Do not use `advanced-delegation:model-routing` for development either.
+- **CLI agent**: all development work. Pick the worker by what the task is (all routing criteria live here):
 
 | Task | Worker | How to brief |
 |---|---|---|
 | UI implementation | Claude Code on Sonnet (`--agent claude --model sonnet`). Never dsh or another model. | Normal spec (`references/task-spec.md`). |
 | Kernel optimization and general performance/optimization work (GPU kernels, quantized GEMM, MoE, memory-bandwidth analysis, profiling a slow path) | agy, Gemini 4 Neon (`--agent agy --model gemini-4-neon-<effort>`). It is better at this than the main model. | Give only the goal, environment, measured facts, constraints and the deliverable's shape. No checklist, no order of investigation, no suspected spots: the main model's guesses narrow its search. The root-cause rule below does not apply; Neon finds the cause. |
-| Other coding | dsh or Claude Code. | Normal spec. |
+| Other coding, investigation, review (incl. second opinion), plan review | dsh or Claude Code, in a new session. | Normal spec. For review, give the diff range and `references/review-checklist.md` scope; the worker reports only. |
+
+- **Subagent**: only non-development work that depends on the Hermes harness (researching Hermes session history, host-exec, etc.). host-exec is usable only by the main agent and subagents.
 
 After a Neon report, the main agent reviews it for gaps (paths it did not trace, claims with no `path:line`, untested assumptions, cheap config-only options it skipped) and sends follow-ups for them in the same session.
 
@@ -48,7 +50,7 @@ After a Neon report, the main agent reviews it for gaps (paths it did not trace,
 
 1. Investigate and split: `references/decomposition.md`
 2. Write the spec: `references/task-spec.md`, `templates/TASK.md`
-3. Dispatch: `references/subagent.md` / `references/cli-worker.md`, prompts in `references/prompts.md`
+3. Dispatch: `references/cli-worker.md` (non-development subagents: `references/subagent.md`), prompts in `references/prompts.md`
 4. Review: `references/review-checklist.md`
 5. Commit and integrate: `references/integration.md`
 6. Clean up: `references/cleanup-and-safety.md`

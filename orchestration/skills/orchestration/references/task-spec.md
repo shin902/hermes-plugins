@@ -10,7 +10,7 @@ Location: a path inside the workspace that is not tracked by git (e.g. `.build-l
 4. Fixed decisions / things not to build
 5. Acceptance: the exact test command + the expected number of executed tests
 6. Limits: at most 3 full test runs per phase; if still red, stop and report. Do not build new verification tools
-7. Prohibitions: no commits, no git add, no subagents (if needed)
+7. Prohibitions: no commits, no git add, no subagents (always)
 8. Report format and language
 
 ## Rules that work

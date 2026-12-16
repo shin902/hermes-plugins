@@ -29,4 +29,4 @@ Scope: requirements, P1 bugs, and vulnerabilities only. No style or nice-to-have
 
 - Send findings back to the same worker. A regression introduced in this PR is fixed with one more phase.
 - If told "stop after the current work", review and stop.
-- If a second-opinion review is requested, use Hermes's own reviewer subagent. Do not add outside CLIs on your own.
+- If a second-opinion review is requested, start a new Claude Code or dsh session via `cliw` with a review-only spec (no edits). Never a Hermes subagent. Do not add CLIs beyond those in `orchestration:cli-workers`.

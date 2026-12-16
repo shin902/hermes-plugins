@@ -1,5 +1,8 @@
 # Subagent
 
+Non-development work only (see SKILL.md → Choosing). Coding, review and investigation for a fix go to a CLI worker, never to `delegate_task`.
+
+
 - The child knows nothing. `context` must carry: the repo path, reference file paths, the files it may edit ("DO NOT touch X — another agent edits it concurrently"), "no git add/commit", fixed decisions, the exact test command, and the report language.
 - If the spec is long, write it to `<workspace>/.build-logs/TASK.md` and point to it from `context`.
 - Several tasks go in one call (they run in parallel).
