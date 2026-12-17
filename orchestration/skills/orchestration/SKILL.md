@@ -28,7 +28,7 @@ Work that is too heavy for the main model goes to a CLI agent or, outside develo
 | Kernel optimization and general performance/optimization work (GPU kernels, quantized GEMM, MoE, memory-bandwidth analysis, profiling a slow path) | agy, Gemini 4 Neon (`--agent agy --model gemini-4-neon-<effort>`). It is better at this than the main model. | Give only the goal, environment, measured facts, constraints and the deliverable's shape. No checklist, no order of investigation, no suspected spots: the main model's guesses narrow its search. The root-cause rule below does not apply; Neon finds the cause. |
 | Other coding, investigation, review (incl. second opinion), plan review | dsh or Claude Code, in a new session. | Normal spec. For review, give the diff range and `references/review-checklist.md` scope; the worker reports only. |
 
-- **Subagent**: only non-development work that depends on the Hermes harness (researching Hermes session history, host-exec, etc.). host-exec is usable only by the main agent and subagents.
+- **Subagent**: only non-development work that depends on the Hermes harness (researching Hermes session history, etc.).
 
 After a Neon report, the main agent reviews it for gaps (paths it did not trace, claims with no `path:line`, untested assumptions, cheap config-only options it skipped) and sends follow-ups for them in the same session.
 
