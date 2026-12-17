@@ -1,0 +1,5 @@
+name: agent-usage
+version: 0.1.0
+description: Add CLI agent 5-hour usage to each main agent turn.
+provides_hooks:
+  - pre_llm_call
