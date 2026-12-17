@@ -1,18 +1,18 @@
 ---
 name: cli-workers
-description: "Use when handing a task to Claude Code, dsh or agy via cliw."
+description: "Use when handing a task to a CLI agent via cliw."
 version: 1.0.0
 author: Shin (shin902), Hermes Agent
 license: MIT
 metadata:
   hermes:
-    tags: [cli-agent, claude-code, dsh, agy, delegation]
+    tags: [cli-agent, claude-code, dsh, agy, codex, opencode, delegation]
     related_skills: [orchestration:orchestration]
 ---
 
-# CLI workers (Claude Code, dsh, agy) via cliw
+# CLI workers (Claude Code, dsh, agy, codex, opencode) via cliw
 
-The commands for handing a task to Claude Code, dsh or agy (Antigravity CLI). The workflow (splitting,
+The commands for handing a task to Claude Code, dsh, agy (Antigravity CLI), codex or opencode. The workflow (splitting,
 TASK.md, monitoring policy, review, commits, cleanup) is
 `orchestration:orchestration`; where the two disagree, that skill wins.
 Install locations are environment-specific and live in a local skill.
@@ -41,7 +41,7 @@ Install locations are environment-specific and live in a local skill.
 ## Steps
 
 1. Start: `terminal(background=true, notify=true)` with
-   `cliw run --agent claude|dsh|agy --cwd DIR --id ID [--permission-mode MODE] "instruction"`.
+   `cliw run --agent claude|dsh|agy|codex|opencode --cwd DIR --id ID [--permission-mode MODE] "instruction"`.
    Never `&`.
    The runner's last stdout line (`cliw ID: exit=… reason=… turns=…`) is the
    completion notice.
@@ -61,7 +61,18 @@ Install locations are environment-specific and live in a local skill.
 6. Finish: `cliw stop ID` for every id; `cliw list` to spot leftovers.
    `cliw resume ID "…"` restarts on the saved session.
 
+## Usage
+
+`cliw usage [AGENT ...]` prints the 5h and weekly used percent (claude, codex, agy-gemini, agy-claude-gpt);
+`--window 5h|week`, `--json`. Agents without a window quota (dsh, opencode) are not listed.
+
 ## Pitfalls
+
+- opencode runs `opencode acp` (ACP over stdio, opencode's own tools) and is pinned to
+  `opencode/deepseek-v4.1-flash-free`; `--model` with another value is refused. One turn per
+  `session/prompt`; `steer`/`interrupt` send `session/cancel`.
+- codex refuses a cwd outside a git repo (`Not inside a trusted directory`); run it in a worktree.
+- dsh failing with `QUOTA` means Command Code credits ran out; use opencode or codex.
 
 - dsh ignores `--model`; the model is the profile's `agent-default-model`.
 - agy `--permission-mode`: `accept-edits`/`auto`/`plan` pass through as `--mode`;

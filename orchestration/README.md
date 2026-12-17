@@ -10,7 +10,7 @@ up.
 | Skill | Use |
 | --- | --- |
 | `orchestration:orchestration` | Any time work is too heavy for the main model. Development goes to a CLI worker only. |
-| `orchestration:cli-workers` | The `cliw` commands for handing a task to Claude Code or dsh, plus their setup. |
+| `orchestration:cli-workers` | The `cliw` commands for handing a task to a CLI agent (Claude Code, dsh, agy, codex, opencode), `cliw usage`, plus setup. |
 
 `orchestration` is authoritative for the workflow; `cli-workers` holds only the
 commands. Install paths for a given machine belong in a local skill.

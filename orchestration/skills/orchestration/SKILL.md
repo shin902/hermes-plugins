@@ -13,7 +13,7 @@ metadata:
 
 # Orchestration
 
-The workflow for handing work to CLI agents (and, outside development, to subagents). This skill is authoritative for the workflow (splitting, specs, monitoring policy, review, commits, cleanup). Concrete commands for driving CLI workers (Claude Code, dsh, agy via `cliw`) live in `orchestration:cli-workers`; where the two disagree, this skill wins.
+The workflow for handing work to CLI agents (and, outside development, to subagents). This skill is authoritative for the workflow (splitting, specs, monitoring policy, review, commits, cleanup). Concrete commands for driving CLI workers (Claude Code, dsh, agy, codex, opencode via `cliw`) live in `orchestration:cli-workers`; where the two disagree, this skill wins.
 
 ## Choosing
 
@@ -24,13 +24,17 @@ Work that is too heavy for the main model goes to a CLI agent or, outside develo
 
 | Task | Worker | How to brief |
 |---|---|---|
-| UI implementation | Claude Code on Sonnet (`--agent claude --model sonnet`). Never dsh or another model. | Normal spec (`references/task-spec.md`). |
-| Kernel optimization and general performance/optimization work (GPU kernels, quantized GEMM, MoE, memory-bandwidth analysis, profiling a slow path) | agy, Gemini 4 Neon (`--agent agy --model gemini-4-neon-<effort>`). It is better at this than the main model. | Give only the goal, environment, measured facts, constraints and the deliverable's shape. No checklist, no order of investigation, no suspected spots: the main model's guesses narrow its search. The root-cause rule below does not apply; Neon finds the cause. |
-| Other coding and investigation | dsh or Claude Code. | Normal spec. |
+| General coding (implementation, tests, fixes) | One of: opencode `--agent opencode` (pinned to `opencode/deepseek-v4.1-flash-free`, free), dsh `--agent dsh` (deepseek v4.1 flash, Command Code credits), codex `--agent codex --model gpt-6.1-terra`. Pick by usage (below); codex needs a git cwd. | Normal spec (`references/task-spec.md`). |
+| UI implementation | Claude Code on Sonnet (`--agent claude --model sonnet`). Never another model. | Normal spec. |
+| Kernel optimization and performance review of any implementation (GPU kernels, inference engines, and general optimization: caching, I/O, algorithms, parallelism) | agy Orchestrator (`--agent agy --model gemini-pro-orchestrator-neon`). Weekly cron `agy パフォーマンスレビュー（週1）` (`~/.hermes/scripts/agy_perf_review.py`) reviews the most active repo. | Give only the repo and the goal. No checklist, no order of investigation, no suspected spots: the main model's guesses narrow its search. The root-cause rule below does not apply. |
+| Prior-art and existing-technology research, understanding a large codebase | agy Gemini 4 Neon (`gemini-4-neon-<effort>`) or Gemini 4 Hydrogen (`gemini-4-hydrogen-<effort>`); low hallucination. Choose by agy usage. | Goal and scope only. |
+| Second opinion, plan review | Hermes reviewer (exception above). | `references/review-checklist.md`. |
+
+**Usage.** Every main-agent turn carries `[agent usage 5h] claude N% · codex N% · …` (plugin `agent-usage`; 5-hour window, used percent, `⚠` at 80% or more). Do not start a long task on an agent marked `⚠`; pick another row option. Check one agent by hand with `cliw usage [AGENT]` (5h and weekly). dsh and opencode have no window quota and are not listed; a dsh `QUOTA` error means Command Code credits ran out.
 
 - **Subagent**: only non-development work that depends on the Hermes harness (researching Hermes session history, etc.).
 
-After a Neon report, the main agent reviews it for gaps (paths it did not trace, claims with no `path:line`, untested assumptions, cheap config-only options it skipped) and sends follow-ups for them in the same session.
+After an agy report, the main agent reviews it for gaps (paths it did not trace, claims with no `path:line`, untested assumptions, cheap config-only options it skipped) and sends follow-ups for them in the same session.
 
 ## Rules
 
@@ -41,7 +45,7 @@ After a Neon report, the main agent reviews it for gaps (paths it did not trace,
 - Small phases: review each one before sending the next. Write "stop after this phase and report" in the spec.
 - Unrelated tasks and tasks that do not depend on earlier context go to a new session. Reuse a session only for follow-ups to the same task.
 - Decide low-stakes details yourself, write them into the spec, and list them in the status message.
-- For bugs, the main agent does the root-cause investigation (read-only) and writes `path:line` and the mechanism into the spec. Exception: performance and kernel work routed to Neon (see Choosing).
+- For bugs, the main agent does the root-cause investigation (read-only) and writes `path:line` and the mechanism into the spec. Exception: performance and kernel work routed to agy (see Choosing).
 - Review checks only whether requirements are met, plus obvious P1 bugs and vulnerabilities. The results of actually running it are the source of truth.
 - Commit and push each round that passes review, without asking. Stage only the reviewed paths (`git add -A` is forbidden).
 - Clean up every time, without being told.

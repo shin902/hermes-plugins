@@ -9,7 +9,7 @@ from pathlib import Path
 
 SKILLS = {
     "orchestration": "Use when delegating work. Dev goes to CLI workers only.",
-    "cli-workers": "Use when handing a task to Claude Code, dsh or agy via cliw.",
+    "cli-workers": "Use when handing a task to a CLI agent via cliw.",
 }
 
 
