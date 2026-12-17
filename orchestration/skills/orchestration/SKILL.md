@@ -20,7 +20,7 @@ The workflow for handing work to CLI agents (and, outside development, to subage
 Work that is too heavy for the main model goes to a CLI agent or, outside development, a subagent.
 
 - **Development never uses subagents** (`delegate_task`, any route, including `sonnet` and `worker`). This covers implementation, tests, debugging, investigation for a fix and conflict resolution. Exception: second-opinion review and plan review stay on Hermes's own reviewer subagent (`references/review-checklist.md`); no CLI review path has been built. Reason: a Hermes subagent carries the Hermes harness (hindsight recall, memory, plugin context, the skills index), which adds nothing to coding and dilutes the context; a stock coding harness (pure harness) does the job better. Do not use `advanced-delegation:model-routing` for development either.
-- **CLI agent**: all development work. Pick the worker by what the task is (all routing criteria live here):
+- **CLI agent**: all development work except the review exception above. Pick the worker by what the task is (all routing criteria live here):
 
 | Task | Worker | How to brief |
 |---|---|---|
