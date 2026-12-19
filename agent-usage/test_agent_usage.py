@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import importlib.util
 import json
 from pathlib import Path
@@ -11,17 +12,23 @@ spec = importlib.util.spec_from_file_location("agent_usage", Path(__file__).with
 plugin = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(plugin)
 
+NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
 
 def response(*agents):
-    return subprocess.CompletedProcess([], 0, json.dumps({"agents": [
-        {"agent": name, "windows": {"5h": {"used_percent": used}}}
-        for name, used in agents
-    ], "errors": {"ignored": "error"}}))
+    windows = []
+    for agent in agents:
+        name, used, *rest = agent
+        window = {"used_percent": used}
+        if rest:
+            window["resets_at"] = rest[0]
+        windows.append({"agent": name, "windows": {"5h": window}})
+    return subprocess.CompletedProcess([], 0, json.dumps({"agents": windows, "errors": {"ignored": "error"}}))
 
 
 class AgentUsageTests(unittest.TestCase):
     def setUp(self):
-        plugin._line = None
+        plugin._entries = None
         plugin._updated_at = None
         plugin._refreshing = False
 
@@ -57,16 +64,24 @@ class AgentUsageTests(unittest.TestCase):
                 finished.wait(2)
 
     def test_stale_cache_starts_one_refresh_and_returns_old_line(self):
-        plugin._line = "old"
+        plugin._entries = [("old", 10, None)]
         plugin._updated_at = 0
         with patch.object(plugin.time, "monotonic", return_value=301), patch.object(plugin.threading, "Thread") as thread:
-            self.assertEqual(plugin.pre_llm_call(), "old")
-            self.assertEqual(plugin.pre_llm_call(), "old")
+            self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] old 10%")
+            self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] old 10%")
             thread.assert_called_once_with(target=plugin._refresh, daemon=True)
             thread.return_value.start.assert_called_once()
 
+    def test_time_left_is_computed_at_injection_time(self):
+        plugin._entries = [("codex", 69, datetime(2026, 1, 1, 14, 10, tzinfo=timezone.utc))]
+        plugin._updated_at = 0
+        with patch.object(plugin.time, "monotonic", return_value=301), patch.object(plugin.threading, "Thread"), patch.object(plugin, "_now", return_value=NOW):
+            plugin.pre_llm_call()
+        with patch.object(plugin.time, "monotonic", return_value=301), patch.object(plugin.threading, "Thread"), patch.object(plugin, "_now", return_value=NOW.replace(hour=13, minute=50)):
+            self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] codex 69% (reset 20m)")
+
     def test_error_clears_cache(self):
-        plugin._line = "old"
+        plugin._entries = [("old", 10, None)]
         plugin._refreshing = True
         with patch.object(plugin.subprocess, "run", side_effect=OSError("failed")):
             plugin._refresh()
@@ -74,7 +89,7 @@ class AgentUsageTests(unittest.TestCase):
         self.assertFalse(plugin._refreshing)
 
     def test_excluded_sessions_do_not_refresh(self):
-        plugin._line = "cached"
+        plugin._entries = [("cached", 10, None)]
         with patch.object(plugin.threading, "Thread") as thread:
             for kwargs in ({"platform": "cron"}, {"platform": "subagent"}, {"parent_session_id": "parent"}):
                 self.assertIsNone(plugin.pre_llm_call(**kwargs))
@@ -82,8 +97,25 @@ class AgentUsageTests(unittest.TestCase):
 
     def test_threshold_and_missing_values(self):
         data = json.loads(response(("low", 79.9), ("at", 80), ("high", 85), ("missing", None)).stdout)
-        self.assertEqual(plugin._format_usage(data), "[agent usage 5h] low 80% · at 80%⚠ · high 85%⚠")
-        self.assertIsNone(plugin._format_usage({"agents": []}))
+        entries = plugin._parse_usage(data)
+        self.assertEqual(plugin._format_usage(entries, NOW), "[agent usage 5h] low 80% · at 80%⚠ · high 85%⚠")
+        self.assertIsNone(plugin._format_usage(plugin._parse_usage({"agents": []}), NOW))
+
+    def test_reset_formatting_and_timezones(self):
+        data = json.loads(response(
+            ("codex", 69, "2026-01-01T14:10:00Z"),
+            ("under", 20, "2026-01-01T12:25:00+00:00"),
+            ("whole", 40, "2026-01-01T14:00:00Z"),
+            ("past", 50, "2026-01-01T11:59:00Z"),
+            ("null", 60, None),
+            ("bad", 70, "not-a-date"),
+            ("high", 85, "2026-01-01T14:10:00Z"),
+        ).stdout)
+        entries = plugin._parse_usage(data)
+        self.assertEqual(
+            plugin._format_usage(entries, NOW),
+            "[agent usage 5h] codex 69% (reset 2h10m) · under 20% (reset 25m) · whole 40% (reset 2h) · past 50% · null 60% · bad 70% · high 85%⚠ (reset 2h10m)",
+        )
 
     def test_register(self):
         ctx = Mock()
