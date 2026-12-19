@@ -61,6 +61,16 @@ Install locations are environment-specific and live in a local skill.
 6. Finish: `cliw stop ID` for every id; `cliw list` to spot leftovers.
    `cliw resume ID "…"` restarts on the saved session.
 
+## Code review (codex)
+
+`cliw run --agent codex --cwd REPO --id ID --model gpt-6.3-astra --review [--base REF | --commit SHA | --uncommitted] [--title T]`
+runs `codex exec review --json` as the first turn (default target `--uncommitted`, default sandbox `read-only`).
+Findings arrive as the turn's assistant message (`cliw log ID`). `cliw send` continues the same thread as a normal
+turn, e.g. to ask about a finding.
+
+- Codex refuses a target flag together with review instructions: pass either a target, or the instructions as the
+  text with no target flag. cliw rejects the combination before starting.
+
 ## Usage
 
 `cliw usage [AGENT ...]` prints the 5h and weekly used percent (claude, codex, agy-gemini, agy-claude-gpt);

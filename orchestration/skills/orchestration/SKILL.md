@@ -19,7 +19,7 @@ The workflow for handing work to CLI agents (and, outside development, to subage
 
 Work that is too heavy for the main model goes to a CLI agent or, outside development, a subagent.
 
-- **Development never uses subagents** (`delegate_task`, any route, including `sonnet` and `worker`). This covers implementation, tests, debugging, investigation for a fix and conflict resolution. Exception: second-opinion review and plan review stay on Hermes's own reviewer subagent (`references/review-checklist.md`); no CLI review path has been built. Reason: a Hermes subagent carries the Hermes harness (hindsight recall, memory, plugin context, the skills index), which adds nothing to coding and dilutes the context; a stock coding harness (pure harness) does the job better. Do not use `advanced-delegation:model-routing` for development either.
+- **Development never uses subagents** (`delegate_task`, any route, including `sonnet` and `worker`). This covers implementation, tests, debugging, investigation for a fix and conflict resolution. Exception: plan review stays on Hermes's own reviewer subagent (`references/review-checklist.md`). Code review of a diff goes to codex review via cliw (table below). Reason: a Hermes subagent carries the Hermes harness (hindsight recall, memory, plugin context, the skills index), which adds nothing to coding and dilutes the context; a stock coding harness (pure harness) does the job better. Do not use `advanced-delegation:model-routing` for development either.
 - **CLI agent**: all development work except the review exception above. Pick the worker by what the task is (all routing criteria live here):
 
 | Task | Worker | How to brief |
@@ -28,7 +28,8 @@ Work that is too heavy for the main model goes to a CLI agent or, outside develo
 | UI implementation | Claude Code on Sonnet (`--agent claude --model sonnet`). Never another model. | Normal spec. |
 | Kernel optimization and performance review of any implementation (caching, I/O, algorithms, parallelism, kernels) | agy Orchestrator (`--agent agy --model gemini-pro-orchestrator-neon`). The cwd is the repo of the app being worked on, chosen by Hermes from the conversation; never a fixed path or a candidate list. Weekly cron `agy パフォーマンスレビュー（週1）` does the same from recent sessions. | Give only the repo and the goal. No checklist, no order of investigation, no suspected spots: the main model's guesses narrow its search. The root-cause rule below does not apply. |
 | Prior-art and existing-technology research, understanding a large codebase | agy Gemini 4 Neon (`gemini-4-neon-<effort>`) or Gemini 4 Hydrogen (`gemini-4-hydrogen-<effort>`); low hallucination. Choose by agy usage. | Goal and scope only. |
-| Second opinion, plan review | Hermes reviewer (exception above). | `references/review-checklist.md`. |
+| Code review of a diff (PR, branch, commit, uncommitted), second opinion on code | codex review: `--agent codex --model gpt-6.3-astra --review` with `--base REF`, `--commit SHA` or `--uncommitted` (`orchestration:cli-workers`). | Target only. Custom review instructions replace the target (see cli-workers). Re-rate every finding yourself (`references/review-checklist.md`). |
+| Plan review | Hermes reviewer (exception above). | `references/review-checklist.md`. |
 
 **Usage.** Every main-agent turn carries `[agent usage 5h] claude N% · codex N% · …` (plugin `agent-usage`; 5-hour window, used percent, `⚠` at 80% or more). Do not start a long task on an agent marked `⚠`; pick another row option. Check one agent by hand with `cliw usage [AGENT]` (5h and weekly). dsh and opencode have no window quota and are not listed; a dsh `QUOTA` error means Command Code credits ran out.
 
