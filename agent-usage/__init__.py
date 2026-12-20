@@ -35,17 +35,24 @@ def _parse_resets_at(value):
     return parsed.astimezone(timezone.utc)
 
 
+_WINDOWS = (("5h", "5h"), ("week", "w"))
+
+
 def _parse_usage(data):
     entries = []
     for agent in data["agents"]:
         name = agent.get("agent")
-        window = agent.get("windows", {}).get("5h") or {}
-        used = window.get("used_percent")
-        if not isinstance(name, str) or not name or isinstance(used, bool):
+        if not isinstance(name, str) or not name:
             continue
-        if not isinstance(used, (int, float)) or not math.isfinite(used):
-            continue
-        entries.append((name, used, _parse_resets_at(window.get("resets_at"))))
+        windows = []
+        for key, label in _WINDOWS:
+            window = agent.get("windows", {}).get(key) or {}
+            used = window.get("used_percent")
+            if isinstance(used, bool) or not isinstance(used, (int, float)) or not math.isfinite(used):
+                continue
+            windows.append((label, used, _parse_resets_at(window.get("resets_at"))))
+        if windows:
+            entries.append((name, windows))
     return entries or None
 
 
@@ -57,7 +64,10 @@ def _format_reset(resets_at, now):
         return ""
     minutes = int(seconds // 60)
     hours, minutes = divmod(minutes, 60)
-    if hours:
+    days, hours = divmod(hours, 24)
+    if days:
+        left = f"{days}d{hours}h" if hours else f"{days}d"
+    elif hours:
         left = f"{hours}h{minutes:02d}m" if minutes else f"{hours}h"
     else:
         left = f"{minutes}m"
@@ -70,10 +80,15 @@ def _format_usage(entries, now=None):
     if now is None:
         now = _now()
     parts = []
-    for name, used, resets_at in entries:
-        warning = "⚠" if used >= 80 else ""
-        parts.append(f"{name} {used:.0f}%{warning}{_format_reset(resets_at, now)}")
-    return "[agent usage 5h] " + " · ".join(parts)
+    for name, windows in entries:
+        cells = []
+        for label, used, resets_at in windows:
+            warning = "⚠" if used >= 80 else ""
+            # 5h reset is always useful; the weekly one only matters when it is the blocker.
+            reset = _format_reset(resets_at, now) if label == "5h" or warning else ""
+            cells.append(f"{label} {used:.0f}%{warning}{reset}")
+        parts.append(f"{name} " + " ".join(cells))
+    return "[agent usage] " + " · ".join(parts)
 
 
 def _refresh():
@@ -81,7 +96,7 @@ def _refresh():
     entries = None
     try:
         result = subprocess.run(
-            [os.environ.get("AGENT_USAGE_CLIW", _CLI), "usage", "--window", "5h", "--json"],
+            [os.environ.get("AGENT_USAGE_CLIW", _CLI), "usage", "--window", "all", "--json"],
             capture_output=True, text=True, check=True, timeout=30,
         )
         entries = _parse_usage(json.loads(result.stdout))

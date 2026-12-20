@@ -26,6 +26,10 @@ def response(*agents):
     return subprocess.CompletedProcess([], 0, json.dumps({"agents": windows, "errors": {"ignored": "error"}}))
 
 
+def response_windows(*agents):
+    return subprocess.CompletedProcess([], 0, json.dumps({"agents": [{"agent": n, "windows": w} for n, w in agents]}))
+
+
 class AgentUsageTests(unittest.TestCase):
     def setUp(self):
         plugin._entries = None
@@ -57,31 +61,31 @@ class AgentUsageTests(unittest.TestCase):
                 self.assertEqual(command.call_count, 1)
                 release.set()
                 self.assertTrue(finished.wait(2))
-                self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] claude 8% · codex 49%")
-                command.assert_called_once_with([plugin._CLI, "usage", "--window", "5h", "--json"], capture_output=True, text=True, check=True, timeout=30)
+                self.assertEqual(plugin.pre_llm_call(), "[agent usage] claude 5h 8% · codex 5h 49%")
+                command.assert_called_once_with([plugin._CLI, "usage", "--window", "all", "--json"], capture_output=True, text=True, check=True, timeout=30)
             finally:
                 release.set()
                 finished.wait(2)
 
     def test_stale_cache_starts_one_refresh_and_returns_old_line(self):
-        plugin._entries = [("old", 10, None)]
+        plugin._entries = [("old", [("5h", 10, None)])]
         plugin._updated_at = 0
         with patch.object(plugin.time, "monotonic", return_value=301), patch.object(plugin.threading, "Thread") as thread:
-            self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] old 10%")
-            self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] old 10%")
+            self.assertEqual(plugin.pre_llm_call(), "[agent usage] old 5h 10%")
+            self.assertEqual(plugin.pre_llm_call(), "[agent usage] old 5h 10%")
             thread.assert_called_once_with(target=plugin._refresh, daemon=True)
             thread.return_value.start.assert_called_once()
 
     def test_time_left_is_computed_at_injection_time(self):
-        plugin._entries = [("codex", 69, datetime(2026, 1, 1, 14, 10, tzinfo=timezone.utc))]
+        plugin._entries = [("codex", [("5h", 69, datetime(2026, 1, 1, 14, 10, tzinfo=timezone.utc))])]
         plugin._updated_at = 0
         with patch.object(plugin.time, "monotonic", return_value=301), patch.object(plugin.threading, "Thread"), patch.object(plugin, "_now", return_value=NOW):
             plugin.pre_llm_call()
         with patch.object(plugin.time, "monotonic", return_value=301), patch.object(plugin.threading, "Thread"), patch.object(plugin, "_now", return_value=NOW.replace(hour=13, minute=50)):
-            self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] codex 69% (reset 20m)")
+            self.assertEqual(plugin.pre_llm_call(), "[agent usage] codex 5h 69% (reset 20m)")
 
     def test_error_clears_cache(self):
-        plugin._entries = [("old", 10, None)]
+        plugin._entries = [("old", [("5h", 10, None)])]
         plugin._refreshing = True
         with patch.object(plugin.subprocess, "run", side_effect=OSError("failed")):
             plugin._refresh()
@@ -89,7 +93,7 @@ class AgentUsageTests(unittest.TestCase):
         self.assertFalse(plugin._refreshing)
 
     def test_excluded_sessions_do_not_refresh(self):
-        plugin._entries = [("cached", 10, None)]
+        plugin._entries = [("cached", [("5h", 10, None)])]
         with patch.object(plugin.threading, "Thread") as thread:
             for kwargs in ({"platform": "cron"}, {"platform": "subagent"}, {"parent_session_id": "parent"}):
                 self.assertIsNone(plugin.pre_llm_call(**kwargs))
@@ -98,7 +102,7 @@ class AgentUsageTests(unittest.TestCase):
     def test_threshold_and_missing_values(self):
         data = json.loads(response(("low", 79.9), ("at", 80), ("high", 85), ("missing", None)).stdout)
         entries = plugin._parse_usage(data)
-        self.assertEqual(plugin._format_usage(entries, NOW), "[agent usage 5h] low 80% · at 80%⚠ · high 85%⚠")
+        self.assertEqual(plugin._format_usage(entries, NOW), "[agent usage] low 5h 80% · at 5h 80%⚠ · high 5h 85%⚠")
         self.assertIsNone(plugin._format_usage(plugin._parse_usage({"agents": []}), NOW))
 
     def test_reset_formatting_and_timezones(self):
@@ -114,7 +118,17 @@ class AgentUsageTests(unittest.TestCase):
         entries = plugin._parse_usage(data)
         self.assertEqual(
             plugin._format_usage(entries, NOW),
-            "[agent usage 5h] codex 69% (reset 2h10m) · under 20% (reset 25m) · whole 40% (reset 2h) · past 50% · null 60% · bad 70% · high 85%⚠ (reset 2h10m)",
+            "[agent usage] codex 5h 69% (reset 2h10m) · under 5h 20% (reset 25m) · whole 5h 40% (reset 2h) · past 5h 50% · null 5h 60% · bad 5h 70% · high 5h 85%⚠ (reset 2h10m)",
+        )
+
+    def test_weekly_window_shown_and_reset_only_when_blocking(self):
+        data = json.loads(response_windows(
+            ("claude", {"5h": {"used_percent": 14, "resets_at": "2026-01-01T13:30:00Z"}, "week": {"used_percent": 13, "resets_at": "2026-01-06T09:00:00Z"}}),
+            ("agy-gemini", {"week": {"used_percent": 100, "resets_at": "2026-01-03T08:38:00Z"}}),
+        ).stdout)
+        self.assertEqual(
+            plugin._format_usage(plugin._parse_usage(data), NOW),
+            "[agent usage] claude 5h 14% (reset 1h30m) w 13% · agy-gemini w 100%⚠ (reset 1d20h)",
         )
 
     def test_register(self):
@@ -131,7 +145,7 @@ class AgentUsageTests(unittest.TestCase):
         with patch.object(plugin.subprocess, "run", return_value=response(("claude", 8))) as command, patch.object(plugin, "_refresh", refresh):
             plugin.register(ctx)
             self.assertTrue(finished.wait(2))
-            self.assertEqual(plugin.pre_llm_call(), "[agent usage 5h] claude 8%")
+            self.assertEqual(plugin.pre_llm_call(), "[agent usage] claude 5h 8%")
             command.assert_called_once()
         ctx.register_hook.assert_called_once_with("pre_llm_call", plugin.pre_llm_call)
 
