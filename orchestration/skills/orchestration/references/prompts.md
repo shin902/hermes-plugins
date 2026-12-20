@@ -1,12 +1,12 @@
 # Prompts sent to workers (one line each)
 
-Put long instructions in the spec file and send only one line (many TUIs submit on the first newline). Every one-line send that starts new work ends with the forbid-subagents line (not for agy).
+Put long instructions in the spec file and send only one line (many TUIs submit on the first newline). Every one-line send that starts new work to Claude ends with the forbid-subagents line.
 
 | Situation | One line |
 |---|---|
-| Start | `Read .build-logs/TASK.md in this worktree and complete the task as described there. Do only the phase marked 【現在の指示】, then stop and report in Japanese. Do not commit. Do not use subagents.` |
+| Start | `Read .build-logs/TASK.md in this worktree and complete the task as described there. Do only the phase marked 【現在の指示】, then stop and report in Japanese. Do not commit.` |
 | Model that thinks for a long time (add at the end) | `Do not use a todo list tool; write files early.` |
-| Forbid subagents (always except agy, at the end) | `Do not use subagents (the Task/Agent tool or delegate_task); do all the work yourself in this session.` |
+| Forbid subagents (Claude only, at the end) | `Do not use subagents (the Task/Agent tool or delegate_task); do all the work yourself in this session.` |
 | Next phase | `Coordinator: Phase X reviewed and committed (<hash>). Re-read the top block of .build-logs/TASK.md and do PHASE Y only, then stop and report. Do not commit.` |
 | Spec change | `Coordinator correction: read the 追加指示 block at the end of .build-logs/TASK.md; it overrides the instructions above.` |
 | Review findings | `Coordinator review: fix the following in this phase, then stop and report. Do not commit. 1) ... 2) ...` |
