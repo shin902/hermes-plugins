@@ -1,6 +1,6 @@
 # Prompts sent to workers (one line each)
 
-Put long instructions in the spec file and send only one line (many TUIs submit on the first newline). Every one-line send that starts new work ends with the forbid-subagents line.
+Put long instructions in the spec file and send only one line (many TUIs submit on the first newline). Every one-line send that starts new work ends with the forbid-subagents line, except for agy on an orchestrator model (e.g. `gemini-pro-orchestrator-neon`), which is meant to use subagents.
 
 | Situation | One line |
 |---|---|

@@ -36,7 +36,9 @@ Install locations are environment-specific and live in a local skill.
 - **Every delegation prompt must forbid subagents**: include a line such as
   "Do not use subagents (the Task/Agent tool or delegate_task); do all the work
   yourself in this session." in the `cliw run` instruction and in any `cliw
-  send`/`steer` that starts new work.
+  send`/`steer` that starts new work. **Exception: agy with an orchestrator model**
+  (`cliw status` shows e.g. `gemini-pro-orchestrator-neon`): that model is chosen
+  by the user to run subagents, so never forbid them there.
 
 ## Steps
 
