@@ -33,6 +33,8 @@ Install locations are environment-specific and live in a local skill.
   `agy -p` per turn, agy's own tools). No shims, hooks, injected rules or system
   prompts, and never wire agy into Hermes as a model provider or reuse its OAuth
   token: the user forbids it (ban risk; Antigravity terms §6).
+- **Give agy the goal, constraints and verification only, not a plan**: it
+  measures bottlenecks and picks the approach itself (user preference).
 - **Every Claude delegation prompt must forbid subagents**: include a line such as
   "Do not use subagents (the Task/Agent tool or delegate_task); do all the work
   yourself in this session." in the `cliw run` instruction and in any `cliw
