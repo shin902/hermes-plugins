@@ -36,6 +36,7 @@
 
 ## Prohibited
 - Commits, git add
+- Subagents
 - Reading terminal-history logs
 
 ## Report (in Japanese)
