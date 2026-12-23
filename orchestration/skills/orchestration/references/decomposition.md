@@ -10,6 +10,10 @@
 - With a cheap, slow model, split into small pieces and run many in parallel. A test-only task alongside the feature tasks is fine.
 - Tasks that add tests to the end of the same test file almost always conflict. Specify where tests go.
 
+## Code that races, aborts or restarts
+
+- Before writing the spec for a part that runs concurrently, can be stopped midway, or restarts, and that loses or duplicates something when it breaks, load the `model-checking` skill (if installed) and check the design. Put its rules and every reproduced failing order into the spec's acceptance as ordinary tests. After the implementation passes review, check the real code the same way.
+
 ## Phases
 
 - Each phase can be verified on its own. Example: pure types + unit tests → storage layer → app wiring → docs.
