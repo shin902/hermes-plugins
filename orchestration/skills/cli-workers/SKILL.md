@@ -84,6 +84,8 @@ turn, e.g. to ask about a finding.
   `opencode/deepseek-v4.1-flash-free`; `--model` with another value is refused. One turn per
   `session/prompt`; `steer`/`interrupt` send `session/cancel`.
 - codex refuses a cwd outside a git repo (`Not inside a trusted directory`); run it in a worktree.
+- codex runs in `workspace-write`, which blocks all sockets, even listening on 127.0.0.1 (`EPERM`). Give tasks whose
+  tests start a server, or that install packages, to opencode or dsh.
 - dsh failing with `QUOTA` means Command Code credits ran out; use opencode or codex.
 
 - dsh ignores `--model`; the model is the profile's `agent-default-model`.
