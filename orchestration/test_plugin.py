@@ -1,4 +1,4 @@
-"""orchestration registers exactly its skills and nothing else."""
+"""orchestration registers exactly its skills and the foreground-sleep block."""
 
 import importlib.util
 import re
@@ -12,9 +12,13 @@ ROOT = Path(__file__).resolve().parent
 class Recorder:
     def __init__(self):
         self.skills = []
+        self.hooks = {}
 
     def register_skill(self, name, path, description=""):
         self.skills.append((name, Path(path), description))
+
+    def register_hook(self, name, callback):
+        self.hooks[name] = callback
 
     def __getattr__(self, attr):
         raise AssertionError(f"unexpected registration: {attr}")
@@ -47,6 +51,33 @@ class OrchestrationTest(unittest.TestCase):
             text = (skill / "SKILL.md").read_text(encoding="utf-8")
             for rel in set(re.findall(r"`((?:references|templates)/[^`]+)`", text)):
                 self.assertTrue((skill / rel).is_file(), f"{skill.name}: {rel}")
+
+    def test_blocks_foreground_sleeps_only(self):
+        ctx = Recorder()
+        load().register(ctx)
+        self.assertEqual(list(ctx.hooks), ["pre_tool_call"])
+
+        def blocked(command, **args):
+            result = ctx.hooks["pre_tool_call"](tool_name="terminal", args={"command": command, **args}, task_id="t")
+            return bool(result) and result["action"] == "block" and bool(result["message"])
+
+        for command in [
+            "sleep 40; cliw status x", "cd /tmp && sleep 1m", "make\nsleep 5", "while ! test -f x; do sleep 2; done",
+            "bash -lc 'sleep 30 && ls'", "(sleep 3)", "/usr/bin/sleep 10", "X=1 sleep 10", "sleep infinity", "a & sleep 9",
+        ]:
+            self.assertTrue(blocked(command), command)
+            self.assertFalse(blocked(command, background=True), command)
+        for command in [
+            "while ! test -f x; do sleep 0.05; done", "echo sleep 40", "git commit -m 'sleep 40; x'", "sleep 30 &",
+            "grep -n sleep 5", "cat > f <<'E'\nsleep 40\nE\nls", "# sleep 40\nls", "echo 'unbalanced", "",
+        ]:
+            self.assertFalse(blocked(command), command)
+
+        hook = ctx.hooks["pre_tool_call"]
+        self.assertTrue(hook(tool_name="execute_code", args={"code": "import time\ntime.sleep(30)"}))
+        self.assertIsNone(hook(tool_name="execute_code", args={"code": "time.sleep(0.2)\n# time.sleep(9)"}))
+        self.assertIsNone(hook(tool_name="read_file", args={"path": "sleep 40"}))
+        self.assertIsNone(hook(tool_name="terminal", args=None))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,6 @@
 name: orchestration
-version: 0.6.0
+version: 0.7.0
 kind: standalone
-description: "Skill-only plugin with the workflow for handing work to CLI agents (development never goes to subagents) (workflow + cliw commands for Claude Code and dsh). No tools or hooks."
+description: "Workflow for handing work to CLI agents (development never goes to subagents) (workflow + cliw commands for Claude Code and dsh). Blocks foreground sleeps before they run. No tools."
+provides_hooks:
+  - pre_tool_call

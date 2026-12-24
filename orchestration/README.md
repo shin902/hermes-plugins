@@ -1,6 +1,6 @@
 # orchestration
 
-Skill-only Hermes plugin with the workflow for handing work to CLI agents
+Hermes plugin with the workflow for handing work to CLI agents
 (Claude Code, dsh, agy via `cliw`). Development never goes to Hermes subagents
 (`delegate_task`); they are kept for non-development work that needs the Hermes
 harness. Split the work, write a
@@ -15,7 +15,11 @@ up.
 `orchestration` is authoritative for the workflow; `cli-workers` holds only the
 commands. Install paths for a given machine belong in a local skill.
 
-The plugin registers no tools, hooks, commands or network access.
+The `pre_tool_call` hook blocks sleeps of one second or more in a foreground
+`terminal` command or in `execute_code`: they freeze the chat. The agent is told
+to run the command in the background and wait for the completion notice.
+
+The plugin registers no tools, commands or network access.
 
 ## Enable
 
