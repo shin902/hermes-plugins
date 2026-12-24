@@ -96,8 +96,10 @@ turn, e.g. to ask about a finding.
 - **Default is no approval for every agent** (claude `bypassPermissions`, dsh
   `danger-full-access`, agy `yolo`): workers exist to finish the job unattended
   and run inside the sandbox. Pass `--permission-mode` only to narrow it.
-- **Never use `claude -p` / print mode.** Claude runs only as the PTY TUI via cliw
-  (user's rule: `-p` just burns usage).
+- **Run Claude workers as the PTY TUI via cliw, not `claude -p`.** `-p` is not
+  banned: it counts as scripted use, which draws plan usage at a higher rate.
+  The reason does not apply to `claude -p "..." --cloud <session-id>`, which only
+  posts a message to an existing cloud session (e.g. Claude Duet).
 - Workers sharing one `CLAUDE_CONFIG_DIR`: keep to 1–2 concurrent Claude
   workers (concurrent `.claude.json` writes untested).
 
