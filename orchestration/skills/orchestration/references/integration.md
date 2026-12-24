@@ -23,8 +23,8 @@ Codex reviews a PR when it opens and again after each push. Start this right aft
 
 `python3 <skill_dir>/scripts/codex_review_wait.py OWNER/REPO PR`
 
-- `GOOD`: Codex left a thumbs-up on the current head. Tell the user it is ready to merge. Merge only if they already asked for that.
+- `GOOD`: Codex left a thumbs-up on the current head. Merge it into its integration branch and start the next planned implementation without asking (the user's standing request), then report both. A PR into `main` still waits for the user.
 - `FINDINGS`: report them. Do not fix them until the user asks.
-- `OLD_FINDINGS`: nothing new on this head, but earlier threads are still unresolved, so Codex gives no thumbs-up. Report which ones.
+- `OLD_FINDINGS`: Codex finished this head with neither a new comment nor a thumbs-up, and earlier threads are still unresolved. Rare. Report which ones.
 - `TIMEOUT` (exit 8): the last line says what was missing. Check the PR by hand.
 - After another push, start it again: a result for an older commit does not count.
