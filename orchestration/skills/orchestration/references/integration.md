@@ -16,3 +16,15 @@
 - Run the full suite on the integrated tree (each side passing alone proves nothing).
 - If it fails only after integration: check that it passes on the previous tip in a throwaway worktree → abort → merge the integration branch into the feature side → hand a regression fix task to a new worker (never weaken the test).
 - Dependent tasks pick up the integrated work via step 0 of their next phase.
+
+## Waiting for the Codex review of a PR
+
+Codex reviews a PR when it opens and again after each push. Start this right after either, in the background with `notify=true`, so the user does not have to announce the result:
+
+`python3 <skill_dir>/scripts/codex_review_wait.py OWNER/REPO PR`
+
+- `GOOD`: Codex left a thumbs-up on the current head. Tell the user it is ready to merge. Merge only if they already asked for that.
+- `FINDINGS`: report them. Do not fix them until the user asks.
+- `OLD_FINDINGS`: nothing new on this head, but earlier threads are still unresolved, so Codex gives no thumbs-up. Report which ones.
+- `TIMEOUT` (exit 8): the last line says what was missing. Check the PR by hand.
+- After another push, start it again: a result for an older commit does not count.
