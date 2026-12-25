@@ -10,7 +10,8 @@
 ## Branches and PRs
 
 - Cut new branches from `main`. A feature branch under an integration branch is cut from that integration branch. If a branch has to sit on an unmerged PR, tell the user why and get an OK before cutting it.
-- A PR that is part of the agreed plan is opened without asking. For a PR outside the plan (a bug or flaky test found on the way), say what it would fix and wait for the user's OK.
+- A PR that is part of the agreed plan is opened without asking. Any other new PR needs the user's OK first.
+- Review findings, and bugs or flaky tests found while working on a PR, belong in that PR, not in a new one. Once the user agrees to a fix, add it to that branch. Before merging, settle every finding still waiting for an answer: merging first leaves a new PR as the only way to fix it.
 
 ## Integrating
 
