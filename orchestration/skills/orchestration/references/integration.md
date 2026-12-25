@@ -30,7 +30,7 @@ Codex reviews a PR when it opens and again after each push. Start this right aft
 
 `python3 <skill_dir>/scripts/codex_review_wait.py OWNER/REPO PR`
 
-- `GOOD`: only says that Codex has nothing new on the current head, not that earlier findings were handled. Before merging, read every finding ever left on the PR (`gh api --paginate repos/OWNER/REPO/pulls/PR/comments`) and check each against the current code. If one is left, do not merge, even under a general "merge the GOOD ones": report it and ask. If none is left, merge it into its integration branch and start the next planned implementation without asking (the user's standing request), then report both. A PR into `main` still waits for the user.
+- `GOOD`: only says that Codex has nothing new on the current head, not that earlier findings were handled. Before merging, read every finding ever left on the PR (`gh api --paginate repos/OWNER/REPO/pulls/PR/comments`) and check each against the current code. If one is left, do not merge, even under a general "merge the GOOD ones": report it and ask. If none is left, merge it (into `main` too) and start the next planned implementation without asking (the user's standing request), then report both.
 - `FINDINGS`: report them and ask whether to fix them. Do not fix them until the user asks, and do not merge the PR until the user has answered. Fixes go into the same PR.
 - Only the user decides that a finding is not fixed. Never post "not fixing this" on a PR, or request another review to get past a finding, without that decision.
 - `TIMEOUT` (exit 8): the last line says what was missing. Check the PR by hand.
