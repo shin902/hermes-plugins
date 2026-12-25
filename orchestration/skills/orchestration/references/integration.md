@@ -7,6 +7,11 @@
 - If the next round's edits are mixed in, stage only the reviewed diff with `git apply --cached <patch>` and check the blob hashes.
 - Messages follow the repo's style (e.g. `type(scope): Japanese summary`). Confirm the hash yourself.
 
+## Branches and PRs
+
+- Cut new branches from `main`. A feature branch under an integration branch is cut from that integration branch. If a branch has to sit on an unmerged PR, tell the user why and get an OK before cutting it.
+- A PR that is part of the agreed plan is opened without asking. For a PR outside the plan (a bug or flaky test found on the way), say what it would fix and wait for the user's OK.
+
 ## Integrating
 
 - Merge each feature into the integration branch as soon as its last phase passes. Do not wait for everything.
