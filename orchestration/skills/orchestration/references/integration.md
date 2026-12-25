@@ -11,7 +11,8 @@
 
 - Cut new branches from `main`. A feature branch under an integration branch is cut from that integration branch. If a branch has to sit on an unmerged PR, tell the user why and get an OK before cutting it.
 - A PR that is part of the agreed plan is opened without asking. Any other new PR needs the user's OK first.
-- Review findings, and bugs or flaky tests found while working on a PR, belong in that PR, not in a new one. Once the user agrees to a fix, add it to that branch. Before merging, settle every finding still waiting for an answer: merging first leaves a new PR as the only way to fix it.
+- The user's words on findings: 「普通はPRの指摘はPRに入れるのは常識」「そのPRに関する指摘は無視しないだろ普通」
+  - Interpretation (Hermes's, not the user's words): this also covers bugs and flaky tests found while working on the PR. Ask "fix it in this PR?", not "separate matter, fix it?".
 
 ## Integrating
 
@@ -29,7 +30,8 @@ Codex reviews a PR when it opens and again after each push. Start this right aft
 
 `python3 <skill_dir>/scripts/codex_review_wait.py OWNER/REPO PR`
 
-- `GOOD`: Codex left a thumbs-up on the current head. Merge it into its integration branch and start the next planned implementation without asking (the user's standing request), then report both. A PR into `main` still waits for the user.
-- `FINDINGS`: report them. Do not fix them until the user asks.
+- `GOOD`: only says that Codex has nothing new on the current head, not that earlier findings were handled. Before merging, read every finding ever left on the PR (`gh api --paginate repos/OWNER/REPO/pulls/PR/comments`) and check each against the current code. If one is left, do not merge, even under a general "merge the GOOD ones": report it and ask. If none is left, merge it into its integration branch and start the next planned implementation without asking (the user's standing request), then report both. A PR into `main` still waits for the user.
+- `FINDINGS`: report them and ask whether to fix them. Do not fix them until the user asks, and do not merge the PR until the user has answered. Fixes go into the same PR.
+- Only the user decides that a finding is not fixed. Never post "not fixing this" on a PR, or request another review to get past a finding, without that decision.
 - `TIMEOUT` (exit 8): the last line says what was missing. Check the PR by hand.
 - After another push, start it again: a result for an older commit does not count.
