@@ -48,6 +48,7 @@ After an agy report, the main agent reviews it for gaps (paths it did not trace,
 - Decide low-stakes details yourself, write them into the spec, and list them in the status message.
 - For bugs, the main agent does the root-cause investigation (read-only) and writes `path:line` and the mechanism into the spec. Exception: performance and kernel work routed to agy (see Choosing).
 - Review checks only whether requirements are met, plus obvious P1 bugs and vulnerabilities. The results of actually running it are the source of truth.
+- Never merge or deploy a PR, however small or docs-only, before its review has finished on the current head, and never chain `gh pr create` with `gh pr merge`. A PR into `main` also waits for the user. Read `references/integration.md` (waiting for the review) before opening one.
 - Commit and push each round that passes review, without asking. Stage only the reviewed paths (`git add -A` is forbidden).
 - Clean up every time, without being told.
 
