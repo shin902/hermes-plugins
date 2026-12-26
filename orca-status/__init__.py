@@ -1,8 +1,10 @@
 # Managed by Orca. Do not edit; changes may be overwritten.
 from __future__ import annotations
 
+from collections.abc import Mapping
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Optional
@@ -13,7 +15,28 @@ except ImportError:
     # Hermes before the shared gateway runs each pane's session in that pane's own process.
     bound_client_env = None
 
+try:
+    from gateway.session_context import _bound_session_value
+except ImportError:
+    _bound_session_value = None
+
 EVENTS = ["on_session_start","pre_llm_call","post_llm_call","pre_tool_call","post_tool_call","pre_approval_request","post_approval_response","on_session_end","on_session_finalize","on_session_reset"]
+# Why: the gateway runs every chat's tools, so its own environment names no chat. Orca writes each
+# chat's here, by Hermes session id; only these names go through Hermes' bash wrapper (Windows'
+# bash -c caps at ~8 KiB), and `orca` loads the rest from the session file before connecting.
+SESSION_ENV_NAMES = ["ORCA_AGENT_SESSION_TOOL_TOKEN","ORCA_CLI_COMMAND","ORCA_CHAT_SCRATCH_DIR"]
+# <home>/plugins/orca-status/__init__.py -> <home>/<sessions dir>
+SESSION_ENV_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "orca-sessions")
+# Why: under `plugins.isolation: host` Hermes loads plugins in a child, so the mark name pairs the
+# served gateway pid with this writer's pid; Orca filters by served pid without reading other marks.
+_LOADED_SUFFIX = (
+    "%d-%d" % (os.getppid(), os.getpid())
+    if os.environ.get("HERMES_PLUGIN_HOST_PROCESS") == "1"
+    else "%d" % os.getpid()
+)
+LOADED_MARK = os.path.join(SESSION_ENV_DIR, ".loaded-%s" % _LOADED_SUFFIX)
+SESSION_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,199}")
+GENERATION = "bbd993ce69a9464c"
 # Why: hook args/results can include full tool payloads. Bound traversal before
 # JSON encoding so status hooks stay best-effort and cheap.
 MAX_JSONABLE_DEPTH = 5
@@ -165,6 +188,62 @@ def _payload_for_event(event_name: str, kwargs: dict[str, Any]) -> dict[str, Any
     return payload
 
 
+VISUALS_PROMPT_FIELD = "orcaVisualsPrompt"
+VISUALS_PROMPT_SECTION_ID = "orca.inline-visuals"
+MAX_VISUALS_PROMPT_CHARS = 4000
+
+
+def _published_env(session_id: str) -> Optional[dict[str, Any]]:
+    if not SESSION_ID.fullmatch(session_id or ""):
+        return None
+    try:
+        with open(os.path.join(SESSION_ENV_DIR, session_id + ".json"), "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _published_for_session(session_id: str, fallback_id: str = "") -> Optional[dict[str, Any]]:
+    published = _published_env(session_id)
+    if published is None and fallback_id and fallback_id != session_id:
+        published = _published_env(fallback_id)
+    if published is None and _bound_session_value is not None:
+        # A delegated subagent, and the rest of a turn Hermes compressed, run under a new session id;
+        # the chat id bound to this turn still names the chat (never the gateway's os.environ copy).
+        chat_id = _bound_session_value("HERMES_SESSION_CHAT_ID")
+        if isinstance(chat_id, str) and chat_id != session_id and chat_id != fallback_id:
+            published = _published_env(chat_id)
+    return published
+
+
+def _session_env(session_id: str) -> dict[str, Any]:
+    published = _published_for_session(session_id)
+    # A gateway restarted from a chat's tool keeps that chat's token: only the file's own may reach a tool.
+    env: dict[str, Any] = {}
+    if isinstance(published, dict):
+        for name in SESSION_ENV_NAMES:
+            if name in published:
+                env[name] = published[name]
+    env.setdefault("ORCA_AGENT_SESSION_TOOL_TOKEN", None)
+    env.setdefault("ORCA_CHAT_SCRATCH_DIR", None)
+    return env
+
+
+def _visuals_prompt_section(session_info: Any) -> str:
+    if not isinstance(session_info, Mapping):
+        return ""
+    session_id = session_info.get("session_id")
+    conversation_id = session_info.get("conversation_id")
+    published = _published_for_session(
+        session_id if isinstance(session_id, str) else "",
+        conversation_id if isinstance(conversation_id, str) else "",
+    )
+    if not isinstance(published, dict):
+        return ""
+    prompt = published.get(VISUALS_PROMPT_FIELD)
+    return prompt if isinstance(prompt, str) and len(prompt) <= MAX_VISUALS_PROMPT_CHARS else ""
+
+
 def _make_hook(event_name: str) -> Callable[..., None]:
     def _hook(**kwargs: Any) -> None:
         _post_to_orca(_payload_for_event(event_name, kwargs))
@@ -175,3 +254,34 @@ def _make_hook(event_name: str) -> Callable[..., None]:
 def register(ctx: Any) -> None:
     for event_name in EVENTS:
         ctx.register_hook(event_name, _make_hook(event_name))
+    # Hermes before 0.23.1 has no per-session env: its chats' tools keep no Orca identity.
+    if not hasattr(ctx, "register_session_env"):
+        return
+    # Orca reads this process's mark to know its tools get this plugin's session env, so the mark
+    # exists only while the env is registered: gone before a retry, and when Hermes unloads it.
+    _unmark_loaded()
+    try:
+        ctx.register_session_env(SESSION_ENV_NAMES, _session_env)
+    except ValueError:
+        # Another plugin holds one of these names; status hooks still report.
+        return
+    if hasattr(ctx, "register_system_prompt_section"):
+        try:
+            ctx.register_system_prompt_section(VISUALS_PROMPT_SECTION_ID, _visuals_prompt_section)
+        except Exception:
+            pass
+    if hasattr(ctx, "on_unload"):
+        ctx.on_unload(_unmark_loaded)
+    try:
+        os.makedirs(SESSION_ENV_DIR, exist_ok=True)
+        with open(LOADED_MARK, "w", encoding="utf-8") as f:
+            f.write(GENERATION)
+    except OSError:
+        pass
+
+
+def _unmark_loaded() -> None:
+    try:
+        os.remove(LOADED_MARK)
+    except OSError:
+        pass

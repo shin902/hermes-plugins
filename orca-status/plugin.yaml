@@ -1,7 +1,7 @@
 # Managed by Orca. Do not edit; changes may be overwritten.
 name: orca-status
 version: 1.0.0
-description: "Reports Hermes Agent lifecycle events to Orca."
+description: "Reports Hermes Agent lifecycle events to Orca and runs each Orca chat's tools as that chat."
 author: "Orca"
 kind: standalone
 provides_hooks:
