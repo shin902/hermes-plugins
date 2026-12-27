@@ -1,0 +1,9 @@
+name: output-digest
+version: 0.1.0
+description: "Shrinks long tool results to head/tail/error lines with a spillover path so the full output stays readable on demand."
+kind: standalone
+provides_hooks:
+  - transform_tool_result
+  - post_tool_call
+  - pre_llm_call
+  - on_session_start
