@@ -164,6 +164,41 @@ class NoneConditionsTests(DigestTestCase):
         self.assertNotIn("L3: no errors", out)
         self.assertIn("L4: tests: 0 failed", out)
 
+    def test_empty_json_field_error_candidates_and_boundaries(self):
+        boundary = [
+            ('  "last_error": null,', False),
+            ('"error_count": 0,', False),
+            ('"error_flag": false,', False),
+            ('"last_error": "",', False),
+            ('"last\\u005ferror" :  null  ,  ', False),
+            ('"last_error": "0",', True),
+            ('"last_error": "boom",', True),
+            ('"error_flag": true,', True),
+            ('"error_count": 5,', True),
+            ('"last_error": null, "other": 1,', True),
+            ('"last_error": "boom", "last_error": null,', True),
+            ('"last_error": null' + " " * 5000 + "trailing", True),
+        ]
+        filler = [f"info {i:04d} " + "x" * 40 for i in range(400)]
+        lines = filler[:200] + [line for line, _ in boundary] + filler[200:]
+        out = self.transform("\n".join(lines))
+        self.assertIsNotNone(out)
+        for offset, (line, kept) in enumerate(boundary):
+            lineno = 200 + offset + 1
+            with self.subTest(line=line):
+                if kept:
+                    self.assertIn(f"L{lineno}: ", out)
+                else:
+                    self.assertNotIn(f"L{lineno}: ", out)
+
+    def test_deeply_nested_error_candidate_does_not_recurse(self):
+        deep = '"error": ' + "[" * 5000 + "]" * 5000
+        filler = [f"info {i:04d} " + "x" * 40 for i in range(400)]
+        lines = filler[:200] + [deep] + filler[200:]
+        out = self.transform("\n".join(lines))
+        self.assertIsNotNone(out)
+        self.assertIn('L201: "error": [', out)
+
 
 class DigestFormatTests(DigestTestCase):
     def test_terminal_800_line_json(self):
@@ -299,6 +334,41 @@ class JsonShapeTests(DigestTestCase):
         self.assertIn("STDERRSTART", parsed["stderr"])
         self.assertIn("STDERREND", parsed["stderr"])
         self.assertEqual(parsed["exit_code"], 1)
+
+    def test_cronjob_manage_empty_error_fields_do_not_fill_error_section(self):
+        jobs = []
+        for i in range(200):
+            jobs.append({
+                "id": f"job-{i:04d}",
+                "name": "nightly sync",
+                "schedule": "0 3 * * *",
+                "enabled": False,
+                "error_enabled": False,
+                "last_error": None,
+                "errors": 0,
+                "last_execution_error": "",
+            })
+        jobs[100]["last_error"] = "permission denied: connect timeout"
+        result = json.dumps({"success": True, "jobs": jobs}, ensure_ascii=False, indent=1)
+        self.assertGreater(len(result.encode()), 16384)
+        out = self.transform(result, tool="cronjob_manage", tool_call_id="cron-err-1")
+        self.assertIsNotNone(out)
+        found = re.findall(r"^L(\d+): (.+)$", out, re.M)
+        self.assertEqual(len(found), 1)
+        lineno, body = found[0]
+        self.assertIn("permission denied: connect timeout", body)
+        saved_text = Path(self.path_from(out)).read_text(encoding="utf-8")
+        saved_lines = saved_text.splitlines()
+        index = int(lineno) - 1
+        self.assertEqual(saved_lines[index], body)
+        self.assertIn('"last_error": null,', saved_text)
+        self.assertIn('"error_enabled": false,', saved_text)
+        self.assertIn('"errors": 0,', saved_text)
+        self.assertIn('"last_execution_error": ""', saved_text)
+        prefix_bytes = len("\n".join(saved_lines[:index]).encode("utf-8"))
+        suffix_bytes = len("\n".join(saved_lines[index + 1:]).encode("utf-8"))
+        self.assertGreater(prefix_bytes, DIGEST.HEAD_BYTES)
+        self.assertGreater(suffix_bytes, DIGEST.TAIL_BYTES)
 
     def test_full_output_path_used_without_new_save(self):
         full = self.home / "terminal-full.log"

@@ -35,6 +35,11 @@ ERROR_RE = re.compile(
     re.IGNORECASE,
 )
 ZERO_RE = re.compile(r"^\s*(?:0\s+(?:failed|errors?)|no\s+errors?)\s*[.!]?\s*$", re.IGNORECASE)
+JSON_STRING_PATTERN = r'"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"'
+EMPTY_JSON_FIELD_RE = re.compile(
+    r'^\s*' + JSON_STRING_PATTERN + r'\s*:\s*(?:null|false|0|"")'
+    r"\s*(?:,\s*)?$"
+)
 DISPLAY_CR_RE = re.compile(r"\r(?=\n|$)")
 
 
@@ -86,7 +91,7 @@ def _logical_line(raw: str) -> str:
 
 
 def _error_body(line: str, max_cols: int = MAX_ERROR_COLS) -> str | None:
-    if ZERO_RE.match(line) or not ERROR_RE.search(line):
+    if ZERO_RE.match(line) or not ERROR_RE.search(line) or EMPTY_JSON_FIELD_RE.match(line):
         return None
     if len(line) <= max_cols:
         return line
