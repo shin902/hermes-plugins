@@ -30,4 +30,4 @@ Scope: requirements, P1 bugs, and vulnerabilities only. No style or nice-to-have
 - Send findings back to the same worker. A regression introduced in this PR is fixed with one more phase.
 - If told "stop after the current work", review and stop.
 - A second-opinion code review goes to codex review via `cliw run --review` (gpt-6.3-astra); a plan review goes to Hermes's own reviewer subagent. Do not add other outside CLIs on your own.
-- Judge each outside review finding yourself; ignore the reviewer's P0–P3 label. Check it against the code, Issues, open PRs and design docs, and reproduce it where cheap. Report it as: when it happens, what the user does, what breaks, then your own severity and whether a fix is worth it. The label is ignored because Codex inflates unbuilt scope and millisecond race windows yet can underrate real breakage, so no fixed mapping from its labels works.
+- Re-rate outside review findings before relaying them: check each against the Issues, open PRs and design docs, and reproduce it where cheap. Ignore the reviewer's P0–P3 label; report your own severity and whether a fix is worth it.
