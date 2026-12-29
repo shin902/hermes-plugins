@@ -35,4 +35,4 @@ Codex reviews a PR when it opens and again after each push. Start this right aft
 - Only the user decides that a finding is not fixed. Never post "not fixing this" on a PR, or request another review to get past a finding, without that decision.
 - `TIMEOUT` (exit 8): the last line says what was missing. Check the PR by hand.
 - After another push, start it again: a result for an older commit does not count.
-- After a `@codex review` comment with no new push, the script returns the previous review of the same head at once. Instead wait in the background with `gh event listen --resource <PR URL> --event com.github.pull_request.review.submitted.v1 --timeout 30m`, then read only the review submitted after the comment.
+- After a `@codex review` comment with no new push, the script returns the previous review of the same head at once. Instead poll in the background for a Codex reply newer than the comment. A finding arrives as a review; "no major issues" arrives only as an issue comment plus a 👍 reaction on your comment, which `gh event listen` for reviews never reports.
