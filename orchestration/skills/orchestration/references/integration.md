@@ -17,6 +17,8 @@
   4. When every stage is in and the whole works together, open one PR from it to `main`. Deploy or restart the running app only after that merge.
   - Before relying on them, check that CI and the Codex review also run on a PR whose base is not `main` (a workflow may filter `pull_request` by branch).
   - If a task planned as one PR grows a second one, create the integration branch then.
+- Development is issue-driven. The user's words: 「issue駆動開発だとありがたい」
+  - Hermes's reading: open the issue before the worker starts, one per independently mergeable change, with a parent issue (GitHub sub-issues) when there are several. One PR per issue, and the PR names it. `Closes #N` only fires on a merge into the default branch, so close issues merged into an integration branch by hand.
 - A single-PR change is cut from `main`. A feature branch under an integration branch is cut from that integration branch. If a branch has to sit on an unmerged PR, tell the user why and get an OK before cutting it.
 - A PR that is part of the agreed plan is opened without asking. Any other new PR needs the user's OK first.
 - The user's words on findings: 「普通はPRの指摘はPRに入れるのは常識」「そのPRに関する指摘は無視しないだろ普通」
