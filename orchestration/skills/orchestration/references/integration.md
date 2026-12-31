@@ -9,7 +9,15 @@
 
 ## Branches and PRs
 
-- Cut new branches from `main`. A feature branch under an integration branch is cut from that integration branch. If a branch has to sit on an unmerged PR, tell the user why and get an OK before cutting it.
+- Work that takes two or more PRs uses an integration branch. The user's words: 「絶対に中間層のブランチ作った方が良かった」「次の大規模・中規模タスクからそうするようにして」
+  - "Two or more PRs" as the line for medium and large is Hermes's reading, not the user's words.
+  1. Before the first worker starts, cut `integration/<topic>` from `main` and push it.
+  2. Cut each stage's branch from it, and open each stage's PR with `--base integration/<topic>`. Review and merge rules are the same as for `main`.
+  3. Bring `main` into it whenever `main` moves in the same area, so the last merge stays small.
+  4. When every stage is in and the whole works together, open one PR from it to `main`. Deploy or restart the running app only after that merge.
+  - Before relying on them, check that CI and the Codex review also run on a PR whose base is not `main` (a workflow may filter `pull_request` by branch).
+  - If a task planned as one PR grows a second one, create the integration branch then.
+- A single-PR change is cut from `main`. A feature branch under an integration branch is cut from that integration branch. If a branch has to sit on an unmerged PR, tell the user why and get an OK before cutting it.
 - A PR that is part of the agreed plan is opened without asking. Any other new PR needs the user's OK first.
 - The user's words on findings: 「普通はPRの指摘はPRに入れるのは常識」「そのPRに関する指摘は無視しないだろ普通」
   - Interpretation (Hermes's, not the user's words): this also covers bugs and flaky tests found while working on the PR. Ask "fix it in this PR?", not "separate matter, fix it?".
