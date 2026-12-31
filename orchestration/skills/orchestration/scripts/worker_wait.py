@@ -30,7 +30,8 @@ while True:
         failed = re.search(r"turn=\d+/exit_[1-9]", done.stdout + done.stderr)
         print(f"{'FAILED' if failed else 'ENDED'} after {now - start:.0f}s: {(done.stdout + done.stderr).strip()}")
         sys.exit(1 if failed else 0)
-    log = subprocess.run([args.cliw, "log", args.id, "--tail", "1"], capture_output=True, text=True).stdout
+    # The last line alone is often the same "(tool result)"; the lines before it carry timestamps.
+    log = subprocess.run([args.cliw, "log", args.id, "--tail", "20"], capture_output=True, text=True).stdout
     if log != last:
         last, changed = log, now
     if now - changed >= args.stall:
