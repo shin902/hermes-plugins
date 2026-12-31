@@ -31,7 +31,7 @@ Work that is too heavy for the main model goes to a CLI agent or, outside develo
 | Code review of a diff (PR, branch, commit, uncommitted), second opinion on code | codex review: `--agent codex --model gpt-6.3-astra --review` with `--base REF`, `--commit SHA` or `--uncommitted` (`orchestration:cli-workers`). | Target only. Custom review instructions replace the target (see cli-workers). Re-rate every finding yourself (`references/review-checklist.md`). |
 | Plan review | Hermes reviewer (exception above). | `references/review-checklist.md`. |
 
-**Usage.** Every main-agent turn carries `[agent usage] claude 5h N% w N% · …` (plugin `agent-usage`; used percent of the 5-hour (`5h`) and weekly (`w`) windows, `⚠` at 80% or more). Do not start a long task on an agent marked `⚠` in either window; pick another row option. When a worker stops on a 429, read which window ran out (and its reset) from `cliw usage` before telling the user or scheduling a resume. Check one agent by hand with `cliw usage [AGENT]` (5h and weekly). dsh and opencode have no window quota and are not listed; a dsh `QUOTA` error means Command Code credits ran out.
+**Usage.** Start work right away; never check usage first, and never delay a start or switch agents because a window is nearly full. Only when a worker stops on a 429, read which window ran out (and its reset) from `cliw usage [AGENT]`, then resume it after the reset. dsh and opencode have no window quota and are not listed; a dsh `QUOTA` error means Command Code credits ran out.
 
 - **Subagent**: only non-development work that depends on the Hermes harness (researching Hermes session history, etc.).
 
