@@ -34,5 +34,6 @@ Codex reviews a PR when it opens and again after each push. Start this right aft
 - `FINDINGS`: report them and ask whether to fix them. Do not fix them until the user asks, and do not merge the PR until the user has answered. Fixes go into the same PR.
 - Only the user decides that a finding is not fixed. Never post "not fixing this" on a PR, or request another review to get past a finding, without that decision.
 - `TIMEOUT` (exit 8): the last line says what was missing. Check the PR by hand.
+- Do not wait for CI to finish: once the review is `GOOD` and no check has failed so far, merge. Watch CI in the background only to catch a failure (`gh pr checks PR --watch --fail-fast`), report nothing when it passes, and fix a failure right away (the user's request).
 - After another push, start it again: a result for an older commit does not count.
 - After a `@codex review` comment with no new push, the script returns the previous review of the same head at once. Instead poll in the background for a Codex reply newer than the comment. A finding arrives as a review; "no major issues" arrives only as an issue comment plus a 👍 reaction on your comment, which `gh event listen` for reviews never reports.
