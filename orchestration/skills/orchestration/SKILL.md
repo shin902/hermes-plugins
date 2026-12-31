@@ -44,6 +44,8 @@ After an agy report, the main agent reviews it for gaps (paths it did not trace,
 - Run independent tasks in parallel without asking, each in its own git worktree and branch, and merge every branch back at the end (the user's standing request). Pending tasks that do not depend on the running ones start now, not after.
 - Medium and large tasks (work that takes two or more PRs) go through an integration branch, never stage by stage into `main` (the user's standing request). Create it before the first worker starts: `references/integration.md` (Branches and PRs).
 - Give each task its editable files. If a shared file is unavoidable, also fix the owning functions and areas by name.
+- Set an expected finish time for every dispatch, from measured durations (past turns, test and CI runs), and tell the user. Give the waiter that time as its `--timeout`, not hours. When it passes, check the last output time, changed files and child processes: `phase running` alone does not show progress, and a hung test looks the same.
+- Size verification to the risk. Fix a race by forcing the order and run the test once; do not ask for hundreds of repeats. Run the full suite once, after the last merge, not per step.
 - Small phases: review each one before sending the next. Write "stop after this phase and report" in the spec.
 - Unrelated tasks and tasks that do not depend on earlier context go to a new session. Reuse a session only for follow-ups to the same task.
 - Decide low-stakes details yourself, write them into the spec, and list them in the status message.
